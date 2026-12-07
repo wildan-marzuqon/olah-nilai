@@ -1157,8 +1157,68 @@
       border-bottom: 1px solid var(--border);
     }
 
+    .kw-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .kw-box {
+      border-radius: var(--radius-md);
+      padding: 14px;
+      border: 1px solid var(--border);
+    }
+
+    .kw-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 10px 0 12px;
+    }
+
+    .kw-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+    }
+
+    .kw-chip.pos {
+      color: var(--mint-text);
+      border-color: var(--mint-border);
+    }
+
+    .kw-chip.neg {
+      color: var(--coral-text);
+      border-color: var(--coral-border);
+    }
+
+    .kw-chip button {
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      color: var(--text-muted);
+      font-size: 13px;
+      line-height: 1;
+      padding: 0;
+    }
+
+    .kw-chip button:hover {
+      color: var(--coral-text);
+    }
+
+    .kw-add-row {
+      display: flex;
+      gap: 6px;
+    }
+
     @media (max-width: 960px) {
-      .guide-steps, .guide-algo-grid {
+      .guide-steps, .guide-algo-grid, .kw-grid {
         grid-template-columns: repeat(1, minmax(0, 1fr));
       }
     }
@@ -1426,6 +1486,34 @@
           </div>
         </div>
 
+        <div class="guide-card">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+            <h2 style="margin:0;">Daftar Kata Kunci Catatan Guru (Bisa Ditambah Sendiri)</h2>
+            <button class="btn" id="btnResetKeywords" style="padding:5px 10px; font-size:12px;">Reset Kata Default</button>
+          </div>
+          <p style="margin:0 0 12px; font-size:13px; color: var(--text-secondary);">
+            Sistem mengenali kata-kata di bawah ini saat membaca kolom <strong>Catatan Guru</strong>. Anda bisa menambah atau menghapus kata sesuai kebiasaan penulisan di sekolah.
+          </p>
+          <div class="kw-grid">
+            <div class="kw-box" style="background: var(--mint-bg); border-color: var(--mint-border);">
+              <strong style="color: var(--mint-text); font-size:13.5px;">Kata Aktif / Positif (Menambah Skor)</strong>
+              <div class="kw-chips" id="posKeywordsList"></div>
+              <div class="kw-add-row">
+                <input type="text" id="inPosKeyword" class="form-input" placeholder="Tambah kata positif..." style="flex:1; padding:6px 10px; font-size:12.5px;" />
+                <button class="btn btn-primary" id="btnAddPosKeyword" style="padding:6px 12px; font-size:12.5px;">+ Tambah</button>
+              </div>
+            </div>
+            <div class="kw-box" style="background: var(--coral-bg); border-color: var(--coral-border);">
+              <strong style="color: var(--coral-text); font-size:13.5px;">Kata Pasif / Negatif (Tanpa Bonus)</strong>
+              <div class="kw-chips" id="negKeywordsList"></div>
+              <div class="kw-add-row">
+                <input type="text" id="inNegKeyword" class="form-input" placeholder="Tambah kata negatif..." style="flex:1; padding:6px 10px; font-size:12.5px;" />
+                <button class="btn" id="btnAddNegKeyword" style="padding:6px 12px; font-size:12.5px; background: var(--coral-text); border-color: var(--coral-text); color:#fff;">+ Tambah</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <div class="guide-card" style="background: var(--amber-bg); border-color: var(--amber-border);">
           <h2 style="color: var(--amber-text);">Tips Praktis untuk Guru</h2>
           <ul style="margin:0; padding-left:18px; font-size:13px; color: var(--text-primary); line-height:1.6;">
@@ -1677,11 +1765,18 @@
       capMax: 98
     };
 
+    const DEFAULT_POS_WORDS = ['aktif', 'rajin', 'disiplin', 'tepat waktu', 'membantu', 'inisiatif', 'antusias', 'bagus', 'baik', 'bertanya', 'konsisten', 'unggul', 'rapi', 'tertib', 'teladan'];
+    const DEFAULT_NEG_WORDS = ['jarang', 'telat', 'terlambat', 'pasif', 'bolos', 'alpha', 'kurang', 'malas', 'tidak pernah', 'menurun', 'minim'];
+
     const STORAGE_KEY = 'olahnilai_state_v2';
 
     const INITIAL_STATE = {
       gsheetUrl: '',
       sidebarCollapsed: false,
+      keywords: {
+        positive: [...DEFAULT_POS_WORDS],
+        negative: [...DEFAULT_NEG_WORDS]
+      },
       aiConfig: {
         provider: 'local',
         apiKey: '',
@@ -1801,13 +1896,13 @@
       const text = (noteText || '').toLowerCase().trim();
       if (!text) return { sentiment: 'neutral', hits: 0 };
 
-      const posWords = ['aktif', 'rajin', 'disiplin', 'tepat waktu', 'membantu', 'inisiatif', 'antusias', 'bagus', 'baik', 'bertanya', 'konsisten', 'unggul', 'rapi', 'tertib', 'teladan'];
-      const negWords = ['jarang', 'telat', 'terlambat', 'pasif', 'bolos', 'alpha', 'kurang', 'malas', 'tidak pernah', 'menurun', 'minim'];
+      const posWords = state.keywords?.positive || DEFAULT_POS_WORDS;
+      const negWords = state.keywords?.negative || DEFAULT_NEG_WORDS;
 
       let posHits = 0;
       let negHits = 0;
-      posWords.forEach(w => { if (text.includes(w)) posHits++; });
-      negWords.forEach(w => { if (text.includes(w)) negHits++; });
+      posWords.forEach(w => { if (w && text.includes(w.toLowerCase())) posHits++; });
+      negWords.forEach(w => { if (w && text.includes(w.toLowerCase())) negHits++; });
 
       if (negHits > posHits) return { sentiment: 'negative', hits: negHits };
       if (posHits > 0) return { sentiment: 'positive', hits: posHits };
@@ -2341,8 +2436,74 @@ Balas HANYA JSON valid berbentuk array objek dengan format persis:
       });
     });
 
+    function renderKeywords() {
+      if (!state.keywords) {
+        state.keywords = { positive: [...DEFAULT_POS_WORDS], negative: [...DEFAULT_NEG_WORDS] };
+      }
+      const posEl = document.getElementById('posKeywordsList');
+      const negEl = document.getElementById('negKeywordsList');
+      if (!posEl || !negEl) return;
+
+      posEl.innerHTML = '';
+      state.keywords.positive.forEach((word, idx) => {
+        const span = document.createElement('span');
+        span.className = 'kw-chip pos';
+        span.innerHTML = `<span>${escapeHtml(word)}</span><button title="Hapus" data-kw-type="positive" data-kw-idx="${idx}">&times;</button>`;
+        posEl.appendChild(span);
+      });
+
+      negEl.innerHTML = '';
+      state.keywords.negative.forEach((word, idx) => {
+        const span = document.createElement('span');
+        span.className = 'kw-chip neg';
+        span.innerHTML = `<span>${escapeHtml(word)}</span><button title="Hapus" data-kw-type="negative" data-kw-idx="${idx}">&times;</button>`;
+        negEl.appendChild(span);
+      });
+
+      document.querySelectorAll('[data-kw-type]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          const type = e.currentTarget.dataset.kwType;
+          const idx = Number(e.currentTarget.dataset.kwIdx);
+          state.keywords[type].splice(idx, 1);
+          state.classes.forEach(c => { c.stale = true; });
+          saveState(false);
+          renderKeywords();
+          renderTable();
+          showToast('Kata kunci dihapus.');
+        });
+      });
+    }
+
+    function addKeyword(type, inputId) {
+      const input = document.getElementById(inputId);
+      const val = input.value.trim().toLowerCase();
+      if (!val) return showToast('Ketik kata kunci terlebih dahulu.');
+      if (!state.keywords) state.keywords = { positive: [...DEFAULT_POS_WORDS], negative: [...DEFAULT_NEG_WORDS] };
+      if (state.keywords[type].includes(val)) return showToast('Kata tersebut sudah ada.');
+
+      state.keywords[type].push(val);
+      input.value = '';
+      state.classes.forEach(c => { c.stale = true; });
+      saveState(false);
+      renderKeywords();
+      renderTable();
+      showToast(`Kata "${val}" ditambahkan.`);
+    }
+
+    document.getElementById('btnAddPosKeyword').addEventListener('click', () => addKeyword('positive', 'inPosKeyword'));
+    document.getElementById('btnAddNegKeyword').addEventListener('click', () => addKeyword('negative', 'inNegKeyword'));
+    document.getElementById('inPosKeyword').addEventListener('keydown', (e) => { if (e.key === 'Enter') addKeyword('positive', 'inPosKeyword'); });
+    document.getElementById('inNegKeyword').addEventListener('keydown', (e) => { if (e.key === 'Enter') addKeyword('negative', 'inNegKeyword'); });
+    document.getElementById('btnResetKeywords').addEventListener('click', () => {
+      state.keywords = { positive: [...DEFAULT_POS_WORDS], negative: [...DEFAULT_NEG_WORDS] };
+      saveState(false);
+      renderKeywords();
+      showToast('Daftar kata kunci dikembalikan ke default.');
+    });
+
     // Guide Page Toggle
     document.getElementById('btnOpenGuide').addEventListener('click', () => {
+      renderKeywords();
       document.getElementById('workspaceView').style.display = 'none';
       document.getElementById('guideView').classList.add('active');
       window.scrollTo({ top: 0, behavior: 'smooth' });
