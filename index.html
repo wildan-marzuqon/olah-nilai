@@ -1,0 +1,2473 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OlahNilai — Asisten Pengolahan Nilai Siswa</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --bg-app: #FAF9F6;
+      --bg-sidebar: #F4F2EC;
+      --bg-surface: #FFFFFF;
+      --bg-subtle: #F6F5F1;
+      --border: #E5E2D9;
+      --border-strong: #D0CCC0;
+
+      --text-primary: #1E2421;
+      --text-secondary: #565E59;
+      --text-muted: #848C87;
+
+      /* Primary Teal-Emerald */
+      --primary: #2A7B6F;
+      --primary-hover: #216359;
+      --primary-soft: #E8F5F2;
+      --primary-border: #B8DFD7;
+
+      /* Diverse Clean Pastels */
+      --sky-bg: #EFF6FF;
+      --sky-text: #1D4ED8;
+      --sky-border: #BFDBFE;
+
+      --mint-bg: #ECFDF5;
+      --mint-text: #047857;
+      --mint-border: #A7F3D0;
+
+      --amber-bg: #FFFBEB;
+      --amber-text: #B45309;
+      --amber-border: #FDE68A;
+
+      --coral-bg: #FFF1F2;
+      --coral-text: #BE123C;
+      --coral-border: #FECDD3;
+
+      --lavender-bg: #F3F1FF;
+      --lavender-text: #5B21B6;
+      --lavender-border: #DDD6FE;
+
+      --radius-sm: 7px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+      --shadow-sm: 0 1px 2px rgba(30, 36, 33, 0.04);
+      --shadow-md: 0 10px 28px rgba(30, 36, 33, 0.10);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--bg-app);
+      color: var(--text-primary);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .num {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .app-shell {
+      display: flex;
+      min-height: 100vh;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      width: 256px;
+      flex-shrink: 0;
+      background: var(--bg-sidebar);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 20px 14px;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      transition: width 0.2s ease, padding 0.2s ease, opacity 0.15s ease;
+      overflow: hidden;
+    }
+
+    .sidebar.collapsed {
+      width: 0;
+      padding-left: 0;
+      padding-right: 0;
+      border-right: none;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .brand {
+      padding: 4px 10px 16px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 16px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .btn-sidebar-toggle {
+      background: transparent;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      color: var(--text-secondary);
+      cursor: pointer;
+      padding: 3px 8px;
+      font-size: 13px;
+      font-family: inherit;
+      line-height: 1.2;
+    }
+
+    .btn-sidebar-toggle:hover {
+      background: var(--bg-surface);
+      color: var(--primary);
+      border-color: var(--primary-border);
+    }
+
+    .brand-title {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-size: 17.5px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+    }
+
+    .brand-logo {
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+      background: linear-gradient(135deg, #2A7B6F, #4F9D8F);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .brand-sub {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 3px;
+    }
+
+    .sidebar-section-label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      padding: 0 10px;
+      margin-bottom: 8px;
+    }
+
+    .class-list {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .class-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 8px 10px;
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      border: 1px solid transparent;
+      background: transparent;
+      text-align: left;
+      width: 100%;
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 13.5px;
+      transition: all 0.15s ease;
+    }
+
+    .class-item-info {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .class-item-name {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .class-item-actions {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      opacity: 0;
+      transition: opacity 0.12s ease;
+    }
+
+    .class-item:hover .class-item-actions,
+    .class-item.active .class-item-actions {
+      opacity: 1;
+    }
+
+    .btn-class-mini {
+      background: transparent;
+      border: none;
+      border-radius: 5px;
+      color: var(--text-muted);
+      cursor: pointer;
+      padding: 2px 5px;
+      font-size: 12px;
+      line-height: 1.2;
+    }
+
+    .btn-class-mini:hover {
+      background: var(--bg-subtle);
+      color: var(--primary);
+    }
+
+    .btn-class-mini.del:hover {
+      background: var(--coral-bg);
+      color: var(--coral-text);
+    }
+
+    .class-item:hover {
+      background: rgba(255, 255, 255, 0.72);
+    }
+
+    .class-item.active {
+      background: var(--bg-surface);
+      border-color: var(--primary-border);
+      box-shadow: var(--shadow-sm);
+      font-weight: 600;
+      color: var(--primary);
+    }
+
+    .class-meta {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .btn-add-class {
+      margin-top: 10px;
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: var(--radius-md);
+      border: 1px dashed var(--border-strong);
+      background: rgba(255, 255, 255, 0.6);
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .btn-add-class:hover {
+      background: var(--bg-surface);
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    .sidebar-footer {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+
+    .db-status-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 11px 12px;
+      font-size: 12px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .status-line {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-weight: 600;
+      color: var(--text-primary);
+      margin-bottom: 5px;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--amber-text);
+      flex-shrink: 0;
+    }
+
+    .status-dot.connected {
+      background: var(--mint-text);
+    }
+
+    .status-dot.ai-ready {
+      background: var(--lavender-text);
+    }
+
+    .btn-link-subtle {
+      margin-top: 6px;
+      background: var(--primary-soft);
+      border: 1px solid var(--primary-border);
+      border-radius: var(--radius-sm);
+      padding: 7px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--primary);
+      cursor: pointer;
+      width: 100%;
+      font-family: inherit;
+      transition: background 0.15s ease;
+    }
+
+    .btn-link-subtle:hover {
+      background: #D9EFEA;
+    }
+
+    /* Main Content */
+    .main {
+      flex: 1;
+      min-width: 0;
+      padding: 24px 28px 40px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    /* Top Header */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .class-heading {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .class-heading h1 {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .kkm-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 11px;
+      border-radius: 999px;
+      background: var(--sky-bg);
+      border: 1px solid var(--sky-border);
+      color: var(--sky-text);
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+
+    .ai-mode-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 11px;
+      border-radius: 999px;
+      background: var(--lavender-bg);
+      border: 1px solid var(--lavender-border);
+      color: var(--lavender-text);
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .stale-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 11px;
+      border-radius: 999px;
+      background: var(--amber-bg);
+      border: 1px solid var(--amber-border);
+      color: var(--amber-text);
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 9px 14px;
+      border-radius: var(--radius-md);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      transition: all 0.15s ease;
+    }
+
+    .btn:hover {
+      background: var(--bg-subtle);
+      border-color: var(--border-strong);
+    }
+
+    .btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #FFFFFF;
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-hover);
+      border-color: var(--primary-hover);
+    }
+
+    .btn-soft {
+      background: var(--primary-soft);
+      border-color: var(--primary-border);
+      color: var(--primary);
+    }
+
+    .btn-soft:hover {
+      background: #D7EEE9;
+    }
+
+    /* Colorful Clean Pastel Stats Grid */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .stat-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 14px 16px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .stat-card.stat-sky {
+      background: var(--sky-bg);
+      border-color: var(--sky-border);
+    }
+    .stat-card.stat-sky .stat-value { color: var(--sky-text); }
+
+    .stat-card.stat-mint {
+      background: var(--mint-bg);
+      border-color: var(--mint-border);
+    }
+    .stat-card.stat-mint .stat-value { color: var(--mint-text); }
+
+    .stat-card.stat-amber {
+      background: var(--amber-bg);
+      border-color: var(--amber-border);
+    }
+    .stat-card.stat-amber .stat-value { color: var(--amber-text); }
+
+    .stat-card.stat-coral {
+      background: var(--coral-bg);
+      border-color: var(--coral-border);
+    }
+    .stat-card.stat-coral .stat-value { color: var(--coral-text); }
+
+    .stat-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .stat-value {
+      font-size: 25px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin-top: 4px;
+      color: var(--text-primary);
+    }
+
+    .stat-sub {
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      opacity: 0.85;
+      margin-top: 2px;
+    }
+
+    /* Table Card */
+    .table-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .table-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      background: #FCFBF9;
+    }
+
+    .toolbar-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .search-input {
+      padding: 7px 11px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      font-family: inherit;
+      font-size: 13px;
+      width: 210px;
+      background: var(--bg-surface);
+      color: var(--text-primary);
+    }
+
+    .search-input:focus, .select-input:focus {
+      outline: none;
+      border-color: var(--primary);
+    }
+
+    .select-input {
+      padding: 7px 10px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      font-family: inherit;
+      font-size: 13px;
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      cursor: pointer;
+    }
+
+    .filter-chips {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .chip {
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .chip.active {
+      background: var(--primary-soft);
+      border-color: var(--primary-border);
+      color: var(--primary);
+    }
+
+    .chip-coral.active {
+      background: var(--coral-bg);
+      border-color: var(--coral-border);
+      color: var(--coral-text);
+    }
+
+    .chip-mint.active {
+      background: var(--mint-bg);
+      border-color: var(--mint-border);
+      color: var(--mint-text);
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 1140px;
+    }
+
+    thead th {
+      text-align: left;
+      font-size: 11.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-secondary);
+      background: var(--bg-subtle);
+      padding: 11px 10px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    tbody td {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+      font-size: 13px;
+    }
+
+    tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    tbody tr.row-below-kkm {
+      background: #FFF9FA;
+    }
+
+    tbody tr.row-top5 {
+      background: #F4FBF7;
+    }
+
+    tbody tr:hover {
+      background: #F7F6F2;
+    }
+
+    .cell-center {
+      text-align: center;
+    }
+
+    .inline-num {
+      width: 56px;
+      padding: 5px 6px;
+      border: 1px solid transparent;
+      border-radius: var(--radius-sm);
+      background: transparent;
+      font-family: inherit;
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+      text-align: center;
+      color: var(--text-primary);
+      transition: all 0.12s ease;
+    }
+
+    .inline-num:hover {
+      border-color: var(--border);
+      background: var(--bg-surface);
+    }
+
+    .inline-num:focus {
+      outline: none;
+      border-color: var(--primary);
+      background: var(--bg-surface);
+    }
+
+    .inline-note {
+      width: 100%;
+      min-width: 175px;
+      padding: 5px 8px;
+      border: 1px solid transparent;
+      border-radius: var(--radius-sm);
+      background: transparent;
+      font-family: inherit;
+      font-size: 12.5px;
+      color: var(--text-primary);
+      resize: none;
+      line-height: 1.35;
+    }
+
+    .inline-note:hover {
+      border-color: var(--border);
+      background: var(--bg-surface);
+    }
+
+    .inline-note:focus {
+      outline: none;
+      border-color: var(--primary);
+      background: var(--bg-surface);
+    }
+
+    .student-name {
+      font-weight: 600;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .badge-top {
+      background: var(--mint-bg);
+      color: var(--mint-text);
+      border: 1px solid var(--mint-border);
+    }
+
+    .badge-kkm {
+      background: var(--coral-bg);
+      color: var(--coral-text);
+      border: 1px solid var(--coral-border);
+    }
+
+    .badge-boost {
+      background: var(--lavender-bg);
+      color: var(--lavender-text);
+      border: 1px solid var(--lavender-border);
+      cursor: help;
+    }
+
+    .nilai-asli-val {
+      font-weight: 600;
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: var(--radius-sm);
+    }
+
+    .nilai-asli-low {
+      background: var(--coral-bg);
+      color: var(--coral-text);
+    }
+
+    .nilai-akhir-val {
+      font-weight: 700;
+      font-size: 14.5px;
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: var(--radius-sm);
+      background: var(--sky-bg);
+      color: var(--sky-text);
+      border: 1px solid var(--sky-border);
+    }
+
+    .nilai-akhir-top {
+      background: var(--mint-bg);
+      color: var(--mint-text);
+      border: 1px solid var(--mint-border);
+    }
+
+    .ai-note-text {
+      font-size: 12px;
+      color: var(--text-secondary);
+      min-width: 215px;
+      max-width: 270px;
+      line-height: 1.4;
+    }
+
+    .muted-dash {
+      color: var(--text-muted);
+      font-size: 12.5px;
+    }
+
+    .btn-icon-del {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      padding: 4px 6px;
+      border-radius: var(--radius-sm);
+      font-size: 15px;
+    }
+
+    .btn-icon-del:hover {
+      background: var(--coral-bg);
+      color: var(--coral-text);
+    }
+
+    /* Tooltip */
+    .has-tooltip {
+      position: relative;
+      display: inline-block;
+    }
+
+    .has-tooltip .tooltip-box {
+      visibility: hidden;
+      opacity: 0;
+      position: absolute;
+      bottom: calc(100% + 6px);
+      left: 50%;
+      transform: translateX(-50%);
+      width: 235px;
+      background: #1E2421;
+      color: #F9FAF9;
+      font-size: 11.5px;
+      font-weight: 400;
+      line-height: 1.45;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      box-shadow: var(--shadow-md);
+      z-index: 40;
+      pointer-events: none;
+      transition: opacity 0.12s ease;
+      text-align: left;
+    }
+
+    .has-tooltip:hover .tooltip-box {
+      visibility: visible;
+      opacity: 1;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(25, 32, 28, 0.38);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      width: 100%;
+      max-width: 560px;
+      max-height: 90vh;
+      overflow-y: auto;
+      box-shadow: var(--shadow-md);
+      padding: 20px 22px;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+
+    .modal-header h2 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 700;
+    }
+
+    .btn-close {
+      background: transparent;
+      border: none;
+      font-size: 20px;
+      color: var(--text-muted);
+      cursor: pointer;
+      padding: 2px 6px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      margin-bottom: 12px;
+    }
+
+    .form-group label {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .form-input {
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      font-family: inherit;
+      font-size: 13.5px;
+      color: var(--text-primary);
+      background: var(--bg-surface);
+    }
+
+    .form-input:focus {
+      outline: none;
+      border-color: var(--primary);
+    }
+
+    .form-hint {
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    .section-box {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 13px 14px;
+      margin-bottom: 14px;
+    }
+
+    .section-box-title {
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 8px;
+      color: var(--text-primary);
+    }
+
+    .upload-dropzone {
+      border: 1.5px dashed var(--primary-border);
+      background: var(--primary-soft);
+      border-radius: var(--radius-md);
+      padding: 18px 14px;
+      text-align: center;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .upload-dropzone:hover {
+      background: #D9EFEA;
+    }
+
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: #1E2421;
+      color: #FFFFFF;
+      padding: 10px 16px;
+      border-radius: var(--radius-md);
+      font-size: 13px;
+      font-weight: 500;
+      box-shadow: var(--shadow-md);
+      opacity: 0;
+      transform: translateY(8px);
+      transition: all 0.2s ease;
+      pointer-events: none;
+      z-index: 200;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .legend-bar {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      color: var(--text-secondary);
+      padding: 10px 16px;
+      border-top: 1px solid var(--border);
+      background: #FCFBF9;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .legend-swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      display: inline-block;
+    }
+
+    @media (max-width: 960px) {
+      .app-shell {
+        flex-direction: column;
+      }
+      .sidebar {
+        width: 100%;
+        height: auto;
+        position: static;
+      }
+      .stats-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar Kiri -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div>
+          <div class="brand-title">
+            <span class="brand-logo">O</span>
+            <span>OlahNilai</span>
+          </div>
+          <div class="brand-sub">Asisten Pengolahan Nilai Siswa</div>
+        </div>
+        <button class="btn-sidebar-toggle" id="btnMinimizeSidebar" title="Sembunyikan sidebar">&laquo;</button>
+      </div>
+
+      <div class="sidebar-section-label">Daftar Kelas</div>
+      <div class="class-list" id="classList"></div>
+      <button class="btn-add-class" id="btnOpenAddClass">+ Tambah Kelas</button>
+
+      <div class="sidebar-footer">
+        <div class="db-status-card">
+          <div class="status-line">
+            <span class="status-dot" id="dbStatusDot"></span>
+            <span id="dbStatusTitle">DB: Lokal (Browser)</span>
+          </div>
+          <div class="status-line" style="margin-bottom: 4px;">
+            <span class="status-dot ai-ready" id="aiStatusDot"></span>
+            <span id="aiStatusTitle">AI: Mesin Pintar Lokal</span>
+          </div>
+          <button class="btn-link-subtle" id="btnOpenConnModal">Atur Koneksi GSheet &amp; AI</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Konten Utama -->
+    <main class="main">
+      <header class="topbar">
+        <div class="class-heading">
+          <button class="btn" id="btnExpandSidebar" style="display:none; padding: 6px 10px;" title="Tampilkan daftar kelas">&#9776; Kelas</button>
+          <h1 id="activeClassName">X-IPA-1</h1>
+          <button class="btn-class-mini" id="btnQuickEditClass" title="Ubah nama atau hapus kelas" style="font-size:14px;">&#9998;</button>
+          <span class="kkm-pill" id="activeKkmBadge">KKM: 75</span>
+          <span class="ai-mode-pill" id="activeAiBadge">AI: Lokal</span>
+          <span class="stale-pill" id="staleBadge" style="display:none;">Ada perubahan — klik Generate Nilai</span>
+        </div>
+
+        <div class="topbar-actions">
+          <button class="btn" id="btnOpenUploadModal">Upload Nilai &amp; KKM</button>
+          <button class="btn" id="btnOpenFormulaModal">Atur Formula</button>
+          <button class="btn btn-primary" id="btnGenerateAI">Generate Nilai (AI)</button>
+        </div>
+      </header>
+
+      <!-- Statistik Ringkas Pastel Beragam -->
+      <section class="stats-grid">
+        <div class="stat-card stat-sky">
+          <div class="stat-label">Rata-rata Kelas</div>
+          <div class="stat-value num" id="statAvg">-</div>
+          <div class="stat-sub" id="statAvgSub">Berdasarkan Nilai Asli</div>
+        </div>
+        <div class="stat-card stat-mint">
+          <div class="stat-label">Nilai Tertinggi</div>
+          <div class="stat-value num" id="statMax">-</div>
+          <div class="stat-sub" id="statMaxSub">-</div>
+        </div>
+        <div class="stat-card stat-amber">
+          <div class="stat-label">Nilai Terendah</div>
+          <div class="stat-value num" id="statMin">-</div>
+          <div class="stat-sub" id="statMinSub">-</div>
+        </div>
+        <div class="stat-card stat-coral">
+          <div class="stat-label">Di Bawah KKM (Nilai Asli)</div>
+          <div class="stat-value num" id="statBelow">-</div>
+          <div class="stat-sub">Nilai Akhir wajib ≥ KKM</div>
+        </div>
+      </section>
+
+      <!-- Tabel Utama -->
+      <section class="table-card">
+        <div class="table-toolbar">
+          <div class="toolbar-left">
+            <input type="text" class="search-input" id="searchInput" placeholder="Cari nama atau NIS..." />
+            <select class="select-input" id="sortSelect">
+              <option value="default">Urutan: Default</option>
+              <option value="below_kkm_first">Urutan: Di Bawah KKM Dulu</option>
+              <option value="final_desc">Urutan: Nilai Akhir Tertinggi</option>
+              <option value="final_asc">Urutan: Nilai Akhir Terendah</option>
+              <option value="raw_asc">Urutan: Nilai Asli Terendah</option>
+              <option value="name_asc">Urutan: Nama (A–Z)</option>
+            </select>
+          </div>
+
+          <div class="toolbar-left">
+            <div class="filter-chips">
+              <button class="chip active" data-filter="all">Semua</button>
+              <button class="chip chip-coral" data-filter="below_kkm">Di Bawah KKM</button>
+              <button class="chip chip-mint" data-filter="top5">Top 5 Tertinggi</button>
+            </div>
+            <button class="btn btn-soft" id="btnExportExcel" style="padding: 6px 11px; font-size: 12px;">Export Excel</button>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th class="cell-center" style="width:42px;">No</th>
+                <th style="width:92px;">NIS</th>
+                <th style="min-width:170px;">Nama Siswa</th>
+                <th class="cell-center">Tugas</th>
+                <th class="cell-center">Kerajinan</th>
+                <th class="cell-center">UTS</th>
+                <th class="cell-center">PAS</th>
+                <th class="cell-center">Nilai Asli</th>
+                <th style="min-width:190px;">Catatan Guru</th>
+                <th class="cell-center">Skor Tambah (AI)</th>
+                <th style="min-width:225px;">Catatan AI</th>
+                <th class="cell-center">Nilai Akhir</th>
+                <th class="cell-center" style="width:40px;"></th>
+              </tr>
+            </thead>
+            <tbody id="studentTableBody"></tbody>
+          </table>
+        </div>
+
+        <div class="legend-bar">
+          <span class="legend-item">
+            <span class="legend-swatch" style="background: var(--coral-border);"></span>
+            Nilai Asli di bawah KKM
+          </span>
+          <span class="legend-item">
+            <span class="legend-swatch" style="background: var(--mint-border);"></span>
+            Top 5 Nilai Tertinggi
+          </span>
+          <span class="legend-item">
+            <span class="legend-swatch" style="background: var(--lavender-border);"></span>
+            Skor Tambah AI
+          </span>
+          <span class="legend-item" style="margin-left:auto; color: var(--text-muted);">
+            Klik langsung nilai atau Catatan Guru untuk edit, lalu tekan <strong>Generate Nilai (AI)</strong>.
+          </span>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modal Tambah Kelas -->
+  <div class="modal-backdrop" id="modalAddClass">
+    <div class="modal" style="max-width:400px;">
+      <div class="modal-header">
+        <h2>Tambah Kelas Baru</h2>
+        <button class="btn-close" data-close="modalAddClass">&times;</button>
+      </div>
+      <div class="form-group">
+        <label for="newClassName">Nama Kelas</label>
+        <input type="text" id="newClassName" class="form-input" placeholder="Contoh: XI-IPS-2" />
+      </div>
+      <div class="form-group">
+        <label for="newClassKkm">KKM Kelas</label>
+        <input type="number" id="newClassKkm" class="form-input" value="75" min="1" max="100" />
+      </div>
+      <div class="modal-footer">
+        <button class="btn" data-close="modalAddClass">Batal</button>
+        <button class="btn btn-primary" id="btnSaveNewClass">Simpan Kelas</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Edit / Hapus Kelas -->
+  <div class="modal-backdrop" id="modalEditClass">
+    <div class="modal" style="max-width:420px;">
+      <div class="modal-header">
+        <h2>Ubah atau Hapus Kelas</h2>
+        <button class="btn-close" data-close="modalEditClass">&times;</button>
+      </div>
+      <input type="hidden" id="editClassId" />
+      <div class="form-group">
+        <label for="editClassNameInput">Nama Kelas</label>
+        <input type="text" id="editClassNameInput" class="form-input" placeholder="Nama kelas" />
+      </div>
+      <div class="form-group">
+        <label for="editClassKkmInput">KKM Kelas</label>
+        <input type="number" id="editClassKkmInput" class="form-input" min="1" max="100" />
+      </div>
+      <div class="modal-footer" style="justify-content: space-between;">
+        <button class="btn" id="btnDeleteClassModal" style="background: var(--coral-bg); border-color: var(--coral-border); color: var(--coral-text);">Hapus Kelas</button>
+        <div style="display:flex; gap:8px;">
+          <button class="btn" data-close="modalEditClass">Batal</button>
+          <button class="btn btn-primary" id="btnSaveEditClass">Simpan Perubahan</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Upload Nilai Excel & Atur KKM -->
+  <div class="modal-backdrop" id="modalUpload">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>Upload Nilai Excel &amp; Atur KKM</h2>
+        <button class="btn-close" data-close="modalUpload">&times;</button>
+      </div>
+
+      <div class="section-box" style="background: var(--sky-bg); border-color: var(--sky-border);">
+        <div class="section-box-title">1. Atur KKM Kelas (<span id="kkmModalClassLabel"></span>)</div>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <input type="number" id="editClassKkm" class="form-input" style="width:110px;" min="1" max="100" />
+          <button class="btn btn-soft" id="btnUpdateKkm">Simpan KKM</button>
+        </div>
+      </div>
+
+      <div class="section-box">
+        <div class="section-box-title">2. Download Template &amp; Upload File Excel (.xlsx / .csv)</div>
+        <p class="form-hint" style="margin: 0 0 10px;">
+          Unduh template Excel, isi daftar siswa beserta nilai dan catatan guru, lalu upload kembali ke sini.
+        </p>
+        <div style="display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap;">
+          <button class="btn btn-soft" id="btnDownloadTemplate">Download Template Excel (.xlsx)</button>
+        </div>
+
+        <label class="upload-dropzone" for="excelFileInput" style="display:block;">
+          <div style="font-weight:600; color: var(--primary); margin-bottom:3px;">Pilih atau klik untuk upload file Excel (.xlsx / .csv)</div>
+          <div class="form-hint" id="uploadFileStatus">Kolom: NIS, Nama Siswa, Tugas, Kerajinan, UTS, PAS, Catatan Guru</div>
+          <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv" style="display:none;" />
+        </label>
+
+        <div class="form-group" style="margin-top:10px; margin-bottom:0;">
+          <label style="display:flex; align-items:center; gap:7px; font-weight:500; cursor:pointer;">
+            <input type="checkbox" id="chkReplaceClass" checked />
+            Ganti seluruh data siswa di kelas ini dengan isi file Excel
+          </label>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn" data-close="modalUpload">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Pengaturan Formula -->
+  <div class="modal-backdrop" id="modalFormula">
+    <div class="modal" style="max-width: 630px;">
+      <div class="modal-header">
+        <h2>Pengaturan Formula Penilaian</h2>
+        <button class="btn-close" data-close="modalFormula">&times;</button>
+      </div>
+
+      <div style="font-weight:600; font-size:13px; margin-bottom:8px;">1. Bobot Nilai Asli (%)</div>
+      <div class="form-grid" style="grid-template-columns: repeat(4, minmax(0, 1fr));">
+        <div class="form-group">
+          <label for="fTugas">Tugas</label>
+          <input type="number" id="fTugas" class="form-input" min="0" max="100" />
+        </div>
+        <div class="form-group">
+          <label for="fKerajinan">Kerajinan</label>
+          <input type="number" id="fKerajinan" class="form-input" min="0" max="100" />
+        </div>
+        <div class="form-group">
+          <label for="fUts">UTS</label>
+          <input type="number" id="fUts" class="form-input" min="0" max="100" />
+        </div>
+        <div class="form-group">
+          <label for="fPas">PAS</label>
+          <input type="number" id="fPas" class="form-input" min="0" max="100" />
+        </div>
+      </div>
+      <div class="form-hint" id="weightSumHint" style="margin-bottom:14px;">Total bobot: 100%</div>
+
+      <div style="font-weight:600; font-size:13px; margin-bottom:8px;">2. Aturan Skor Tambah &amp; Dorongan Proporsional</div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label for="fBonusKerajinan">Maks. Bonus Kerajinan</label>
+          <input type="number" id="fBonusKerajinan" class="form-input" step="0.5" min="0" max="15" />
+          <span class="form-hint">Tambahan untuk kerajinan ≥ 85</span>
+        </div>
+        <div class="form-group">
+          <label for="fBonusCatatan">Maks. Bonus Catatan Positif</label>
+          <input type="number" id="fBonusCatatan" class="form-input" step="0.5" min="0" max="15" />
+          <span class="form-hint">Tambahan jika catatan guru positif (aktif/rajin)</span>
+        </div>
+        <div class="form-group">
+          <label for="fFaktorDorong">Faktor Dorongan Proporsional (0 - 1)</label>
+          <input type="number" id="fFaktorDorong" class="form-input" step="0.05" min="0" max="1" />
+          <span class="form-hint">Seberapa kuat siswa ≥ KKM ikut terdorong naik</span>
+        </div>
+        <div class="form-group">
+          <label for="fCapMax">Batas Maksimal Nilai Akhir</label>
+          <input type="number" id="fCapMax" class="form-input" min="80" max="100" />
+          <span class="form-hint">Nilai akhir tidak akan melewati angka ini</span>
+        </div>
+      </div>
+
+      <!-- Penjelasan & Contoh Kasus untuk Guru -->
+      <div class="section-box" style="background: var(--amber-bg); border-color: var(--amber-border); margin-top: 4px; margin-bottom: 0; font-size: 12.5px; line-height: 1.5;">
+        <div class="section-box-title" style="color: var(--amber-text); margin-bottom: 6px;">Cara Kerja Formula &amp; Contoh Kasus (Misal KKM = 75)</div>
+        <ul style="margin: 0 0 8px; padding-left: 18px; color: var(--text-primary);">
+          <li><strong>Nilai Asli:</strong> Rata-rata berbobot dari Tugas, Kerajinan, UTS, dan PAS.</li>
+          <li><strong>Wajib ≥ KKM:</strong> Siswa di bawah KKM otomatis dinaikkan minimal ke angka KKM, ditambah pembeda dari kerajinan &amp; catatan guru.</li>
+          <li><strong>Dorongan Proporsional:</strong> Jika ada siswa yang dikatrol, siswa yang sudah tuntas (≥ KKM) <em>ikut terdorong naik</em> agar tidak kesalip, namun mengecil di nilai atas agar tidak lewat batas maksimal.</li>
+        </ul>
+        <div style="background: rgba(255,255,255,0.75); border: 1px solid var(--amber-border); border-radius: 7px; padding: 8px 10px; font-size: 12px;">
+          <strong>Contoh Simulasi:</strong><br/>
+          • <strong>Budi</strong> (Asli <strong>65</strong>, kurang aktif) → Disesuaikan ke <strong>75</strong> (batas minimal KKM).<br/>
+          • <strong>Andi</strong> (Asli <strong>69</strong>, rajin &amp; aktif) → Dikatrol ke <strong>78</strong> (lebih tinggi dari Budi karena aktif).<br/>
+          • <strong>Citra</strong> (Asli <strong>76</strong>, sudah tuntas) → Ikut terdorong ke <strong>81</strong> (tetap adil di atas Andi).
+        </div>
+      </div>
+
+      <div class="modal-footer" style="justify-content: space-between;">
+        <button class="btn" id="btnResetFormula">Reset Default</button>
+        <div style="display:flex; gap:8px;">
+          <button class="btn" data-close="modalFormula">Batal</button>
+          <button class="btn btn-primary" id="btnSaveFormula">Simpan Formula</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Koneksi Google Sheet & AI -->
+  <div class="modal-backdrop" id="modalConn">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>Atur Koneksi Google Sheet &amp; AI</h2>
+        <button class="btn-close" data-close="modalConn">&times;</button>
+      </div>
+
+      <div class="section-box">
+        <div class="section-box-title">1. Database Google Sheets</div>
+        <div class="form-group">
+          <label for="gsheetUrlInput">URL Web App Google Apps Script</label>
+          <input type="url" id="gsheetUrlInput" class="form-input" placeholder="https://script.google.com/macros/s/.../exec" />
+          <span class="form-hint">Paste URL Deploy Web App dari <code>Code.gs</code>. Kosongkan untuk mode lokal browser.</span>
+        </div>
+        <div style="display:flex; gap:8px;">
+          <button class="btn btn-soft" id="btnPullGsheet">Muat dari Sheet</button>
+          <button class="btn" id="btnPushGsheet">Kirim ke Sheet</button>
+        </div>
+      </div>
+
+      <div class="section-box" style="background: var(--lavender-bg); border-color: var(--lavender-border); margin-bottom:0;">
+        <div class="section-box-title">2. Koneksi AI (Google AI Studio / OpenRouter)</div>
+        <div class="form-group">
+          <label for="aiProviderSelect">Provider AI</label>
+          <select id="aiProviderSelect" class="form-input">
+            <option value="local">Mode Pintar Lokal (Tanpa API Key)</option>
+            <option value="aistudio">Google AI Studio (Gemini API)</option>
+            <option value="openrouter">OpenRouter API</option>
+          </select>
+        </div>
+
+        <div id="aiApiFields" style="display:none;">
+          <div class="form-group">
+            <label for="aiApiKeyInput">API Key</label>
+            <input type="password" id="aiApiKeyInput" class="form-input" placeholder="Masukkan API Key..." />
+            <span class="form-hint">Disimpan aman hanya di browser Anda (<code>localStorage</code>).</span>
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label for="aiModelInput">Nama Model</label>
+            <input type="text" id="aiModelInput" class="form-input" placeholder="gemini-2.5-flash" />
+            <span class="form-hint" id="aiModelHint">Contoh AI Studio: <code>gemini-2.5-flash</code> | OpenRouter: <code>google/gemini-2.5-flash</code></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn" data-close="modalConn">Batal</button>
+        <button class="btn btn-primary" id="btnSaveConn">Simpan Koneksi</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const DEFAULT_FORMULA = {
+      wTugas: 25,
+      wKerajinan: 25,
+      wUts: 25,
+      wPas: 25,
+      bonusKerajinan: 3.5,
+      bonusCatatan: 3.5,
+      faktorDorong: 0.55,
+      capMax: 98
+    };
+
+    const STORAGE_KEY = 'olahnilai_state_v2';
+
+    const INITIAL_STATE = {
+      gsheetUrl: '',
+      sidebarCollapsed: false,
+      aiConfig: {
+        provider: 'local',
+        apiKey: '',
+        model: 'gemini-2.5-flash'
+      },
+      activeClassId: 'kls-1',
+      formula: { ...DEFAULT_FORMULA },
+      classes: [
+        { id: 'kls-1', name: 'X-IPA-1', kkm: 75, stale: false },
+        { id: 'kls-2', name: 'X-IPA-2', kkm: 75, stale: false }
+      ],
+      students: [
+        {
+          id: 's-1', classId: 'kls-1', nis: '2026001', nama: 'Andi Pratama',
+          tugas: 70, kerajinan: 90, uts: 60, pas: 56,
+          catatanGuru: 'Aktif bertanya di kelas, tugas selalu tepat waktu',
+          skorAI: null, catatanAI: '', nilaiAkhir: null, breakdown: ''
+        },
+        {
+          id: 's-2', classId: 'kls-1', nis: '2026002', nama: 'Budi Santoso',
+          tugas: 68, kerajinan: 60, uts: 64, pas: 68,
+          catatanGuru: 'Jarang mengumpulkan tugas tepat waktu, cenderung pasif',
+          skorAI: null, catatanAI: '', nilaiAkhir: null, breakdown: ''
+        },
+        {
+          id: 's-3', classId: 'kls-1', nis: '2026003', nama: 'Citra Lestari',
+          tugas: 78, kerajinan: 82, uts: 74, pas: 74,
+          catatanGuru: 'Cukup baik, mengikuti pelajaran dengan tertib',
+          skorAI: null, catatanAI: '', nilaiAkhir: null, breakdown: ''
+        },
+        {
+          id: 's-4', classId: 'kls-1', nis: '2026004', nama: 'Deni Wijaya',
+          tugas: 90, kerajinan: 94, uts: 86, pas: 88,
+          catatanGuru: 'Sangat disiplin, sering membantu teman saat diskusi',
+          skorAI: null, catatanAI: '', nilaiAkhir: null, breakdown: ''
+        },
+        {
+          id: 's-5', classId: 'kls-1', nis: '2026005', nama: 'Eka Putri',
+          tugas: 84, kerajinan: 88, uts: 80, pas: 82,
+          catatanGuru: 'Rajin mencatat dan aktif menjawab kuis',
+          skorAI: null, catatanAI: '', nilaiAkhir: null, breakdown: ''
+        },
+        {
+          id: 's-6', classId: 'kls-1', nis: '2026006', nama: 'Fajar Nugroho',
+          tugas: 82, kerajinan: 78, uts: 79, pas: 81,
+          catatanGuru: 'Konsisten mengumpulkan tugas',
+          skorAI: null, catatanAI: '', nilaiAkhir: null, breakdown: ''
+        },
+        {
+          id: 's-7', classId: 'kls-1', nis: '2026007', nama: 'Gita Ramadhani',
+          tugas: 88, kerajinan: 90, uts: 84, pas: 85,
+          catatanGuru: 'Inisiatif tinggi dan rapi dalam mengerjakan tugas',
+          skorAI: null, catatanAI: '', nilaiAkhir: null, breakdown: ''
+        },
+        {
+          id: 's-8', classId: 'kls-2', nis: '2026101', nama: 'Hana Kusuma',
+          tugas: 72, kerajinan: 85, uts: 68, pas: 67,
+          catatanGuru: 'Aktif diskusi meski nilai ujian masih kurang',
+          skorAI: null, catatanAI: '', nilaiAkhir: null, breakdown: ''
+        }
+      ]
+    };
+
+    let state = loadState();
+    let currentFilter = 'all';
+    let currentSort = 'default';
+    let searchQuery = '';
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(INITIAL_STATE);
+        const parsed = JSON.parse(raw);
+        return {
+          ...structuredClone(INITIAL_STATE),
+          ...parsed,
+          aiConfig: { ...INITIAL_STATE.aiConfig, ...(parsed.aiConfig || {}) },
+          formula: { ...DEFAULT_FORMULA, ...(parsed.formula || {}) }
+        };
+      } catch {
+        return structuredClone(INITIAL_STATE);
+      }
+    }
+
+    function saveState(syncRemote = true) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      if (syncRemote && state.gsheetUrl) {
+        syncToGsheet(false);
+      }
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+    }
+
+    function getActiveClass() {
+      return state.classes.find(c => c.id === state.activeClassId) || state.classes[0];
+    }
+
+    function computeNilaiAsli(student) {
+      const f = state.formula;
+      const totalW = (Number(f.wTugas) + Number(f.wKerajinan) + Number(f.wUts) + Number(f.wPas)) || 100;
+      const val = (
+        Number(student.tugas) * Number(f.wTugas) +
+        Number(student.kerajinan) * Number(f.wKerajinan) +
+        Number(student.uts) * Number(f.wUts) +
+        Number(student.pas) * Number(f.wPas)
+      ) / totalW;
+      return Math.round(val * 10) / 10;
+    }
+
+    function analyzeTeacherNote(noteText) {
+      const text = (noteText || '').toLowerCase().trim();
+      if (!text) return { sentiment: 'neutral', hits: 0 };
+
+      const posWords = ['aktif', 'rajin', 'disiplin', 'tepat waktu', 'membantu', 'inisiatif', 'antusias', 'bagus', 'baik', 'bertanya', 'konsisten', 'unggul', 'rapi', 'tertib', 'teladan'];
+      const negWords = ['jarang', 'telat', 'terlambat', 'pasif', 'bolos', 'alpha', 'kurang', 'malas', 'tidak pernah', 'menurun', 'minim'];
+
+      let posHits = 0;
+      let negHits = 0;
+      posWords.forEach(w => { if (text.includes(w)) posHits++; });
+      negWords.forEach(w => { if (text.includes(w)) negHits++; });
+
+      if (negHits > posHits) return { sentiment: 'negative', hits: negHits };
+      if (posHits > 0) return { sentiment: 'positive', hits: posHits };
+      return { sentiment: 'neutral', hits: 0 };
+    }
+
+    function runLocalScoring(classStudents, kkm) {
+      const f = state.formula;
+      const enriched = classStudents.map(s => {
+        const raw = computeNilaiAsli(s);
+        const noteInfo = analyzeTeacherNote(s.catatanGuru);
+
+        let kerajinanBonus = 0.5;
+        if (s.kerajinan >= 85) kerajinanBonus = Number(f.bonusKerajinan);
+        else if (s.kerajinan >= 75) kerajinanBonus = Number(f.bonusKerajinan) * 0.55;
+        else if (s.kerajinan < 65) kerajinanBonus = 0;
+
+        let catatanBonus = 0.8;
+        if (noteInfo.sentiment === 'positive') {
+          catatanBonus = Number(f.bonusCatatan) * (noteInfo.hits >= 2 ? 1 : 0.75);
+        } else if (noteInfo.sentiment === 'negative') {
+          catatanBonus = 0;
+        }
+
+        const microDiff = (Number(s.kerajinan) * 0.012) + (Number(s.tugas) * 0.005);
+        const activityScore = kerajinanBonus + catatanBonus + microDiff;
+
+        return { student: s, raw, noteInfo, kerajinanBonus, catatanBonus, activityScore };
+      });
+
+      const belowList = enriched.filter(item => item.raw < kkm);
+      let maxKatrolAboveKkm = 0;
+
+      belowList.forEach(item => {
+        const extraAboveKkm = item.noteInfo.sentiment === 'negative'
+          ? 0
+          : Math.min(4, item.activityScore * 0.45);
+        if (extraAboveKkm > maxKatrolAboveKkm) maxKatrolAboveKkm = extraAboveKkm;
+      });
+
+      const capMax = Number(f.capMax);
+      const faktorDorong = Number(f.faktorDorong);
+
+      enriched.forEach(item => {
+        const { student, raw, noteInfo, kerajinanBonus, catatanBonus, activityScore } = item;
+        let finalVal = raw;
+        let aiNote = '';
+        let breakdownLines = [];
+
+        if (raw < kkm) {
+          const katrolBase = kkm - raw;
+          const extraAboveKkm = noteInfo.sentiment === 'negative'
+            ? 0
+            : Math.round((Math.min(4, activityScore * 0.45)) * 10) / 10;
+
+          finalVal = Math.max(kkm, Math.round(kkm + extraAboveKkm));
+          const totalBoost = Math.round((finalVal - raw) * 10) / 10;
+          breakdownLines.push(`Katrol wajib ke KKM: +${katrolBase.toFixed(1)}`);
+          if (extraAboveKkm > 0) breakdownLines.push(`Apresiasi kerajinan & catatan: +${extraAboveKkm.toFixed(1)}`);
+
+          if (noteInfo.sentiment === 'negative') {
+            aiNote = `Nilai asli (${raw}) di bawah KKM ${kkm}. Disesuaikan ke batas minimal KKM (${kkm}) sesuai catatan keaktifan.`;
+          } else if (extraAboveKkm >= 2) {
+            aiNote = `Nilai asli (${raw}) di bawah KKM ${kkm}. Dikatrol +${totalBoost} karena kerajinan (${student.kerajinan}) & catatan guru positif.`;
+          } else {
+            aiNote = `Nilai asli (${raw}) di bawah KKM ${kkm}. Dikatrol ke ${finalVal} agar tuntas KKM dengan pembeda keaktifan.`;
+          }
+        } else {
+          const headroom = Math.max(0, capMax - raw);
+          const taperRatio = Math.min(1, headroom / Math.max(1, capMax - kkm));
+          const classPush = belowList.length > 0
+            ? (maxKatrolAboveKkm + 2.5) * faktorDorong * taperRatio
+            : 0;
+          const individualPush = (kerajinanBonus + catatanBonus) * 0.45 * taperRatio;
+
+          let candidate = Math.round(raw + classPush + individualPush);
+          candidate = Math.max(Math.ceil(raw), Math.min(capMax, candidate));
+          if (candidate < kkm) candidate = kkm;
+
+          finalVal = candidate;
+          const actualBoost = Math.round((finalVal - raw) * 10) / 10;
+          if (classPush > 0.3) breakdownLines.push(`Dorongan proporsional kelas: +${classPush.toFixed(1)}`);
+          breakdownLines.push(`Apresiasi keaktifan: +${individualPush.toFixed(1)}`);
+
+          if (belowList.length > 0 && actualBoost > 0) {
+            aiNote = raw < kkm + 6
+              ? `Nilai asli sudah tuntas (${raw}). Nilai ikut terdorong secara proporsional (+${actualBoost}) agar tetap aman di atas siswa katrol.`
+              : `Performa tuntas (${raw}). Nilai ikut terdorong halus (+${actualBoost}) sesuai kurva kelas & keaktifan.`;
+          } else if (actualBoost > 0) {
+            aiNote = `Performa baik (${raw}). Mendapat tambahan +${actualBoost} dari kerajinan & catatan guru.`;
+          } else {
+            aiNote = `Nilai asli (${raw}) sudah optimal mendekati batas maksimal.`;
+          }
+        }
+
+        student.skorAI = Math.round((finalVal - raw) * 10) / 10;
+        student.nilaiAkhir = finalVal;
+        student.catatanAI = aiNote;
+        student.breakdown = breakdownLines.join(' • ');
+      });
+    }
+
+    async function callRemoteAI(classStudents, kkm) {
+      const f = state.formula;
+      const payloadStudents = classStudents.map(s => ({
+        id: s.id,
+        nama: s.nama,
+        nilaiAsli: computeNilaiAsli(s),
+        kerajinan: s.kerajinan,
+        tugas: s.tugas,
+        catatanGuru: s.catatanGuru || '-'
+      }));
+
+      const prompt = `Kamu adalah asisten penilaian guru. Olah nilai akhir siswa satu kelas dengan aturan MUTLAK:
+1. KKM = ${kkm}. TIDAK BOLEH ada nilaiAkhir < ${kkm}.
+2. Batas maksimal nilaiAkhir = ${f.capMax}.
+3. Jika ada siswa di bawah KKM yang dikatrol, siswa yang sudah >= KKM harus IKUT TERDORONG secara proporsional (meruncing mendekati ${f.capMax}) agar tidak kesalip oleh siswa katrol.
+4. Siswa dengan kerajinan tinggi & catatan guru positif harus mendapat tambahan lebih baik daripada siswa pasif/negatif, dan nilai satu kelas tidak boleh seragam.
+5. Di catatanAI, jelaskan alasan skor dalam Bahasa Indonesia singkat & jelas; untuk siswa >= KKM yang naik karena efek kelas, tuliskan bahwa nilainya ikut terdorong secara proporsional.
+
+Data siswa:
+${JSON.stringify(payloadStudents)}
+
+Balas HANYA JSON valid berbentuk array objek dengan format persis:
+[{"id":"...", "nilaiAkhir": 80, "catatanAI": "..."}]`;
+
+      const { provider, apiKey, model } = state.aiConfig;
+      let textResult = '';
+
+      if (provider === 'aistudio') {
+        const modelName = model || 'gemini-2.5-flash';
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: { responseMimeType: 'application/json' }
+          })
+        });
+        if (!res.ok) throw new Error('Gagal memanggil Google AI Studio');
+        const data = await res.json();
+        textResult = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      } else if (provider === 'openrouter') {
+        const modelName = model || 'google/gemini-2.5-flash';
+        const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${apiKey}`
+          },
+          body: JSON.stringify({
+            model: modelName,
+            messages: [{ role: 'user', content: prompt }]
+          })
+        });
+        if (!res.ok) throw new Error('Gagal memanggil OpenRouter');
+        const data = await res.json();
+        textResult = data.choices?.[0]?.message?.content || '';
+      }
+
+      const jsonMatch = textResult.match(/\[[\s\S]*\]/);
+      if (!jsonMatch) throw new Error('Format respons AI tidak valid');
+      const parsed = JSON.parse(jsonMatch[0]);
+
+      const mapById = new Map(parsed.map(item => [String(item.id), item]));
+      classStudents.forEach(s => {
+        const raw = computeNilaiAsli(s);
+        const aiItem = mapById.get(String(s.id));
+        if (aiItem) {
+          let finalVal = Math.round(Number(aiItem.nilaiAkhir) || raw);
+          // Guardrail mutlak: wajib >= KKM dan <= capMax
+          if (finalVal < kkm) finalVal = kkm;
+          if (finalVal > Number(f.capMax)) finalVal = Number(f.capMax);
+          s.nilaiAkhir = finalVal;
+          s.skorAI = Math.round((finalVal - raw) * 10) / 10;
+          s.catatanAI = String(aiItem.catatanAI || 'Diolah oleh AI.');
+          s.breakdown = `AI (${provider === 'aistudio' ? 'Google AI Studio' : 'OpenRouter'}) • Nilai Asli ${raw} → ${finalVal}`;
+        }
+      });
+    }
+
+    async function generateClassGrades() {
+      const cls = getActiveClass();
+      if (!cls) return;
+      const kkm = Number(cls.kkm);
+      const classStudents = state.students.filter(s => s.classId === cls.id);
+      if (classStudents.length === 0) {
+        showToast('Belum ada siswa di kelas ini. Upload Excel terlebih dahulu.');
+        return;
+      }
+
+      const btn = document.getElementById('btnGenerateAI');
+      const originalText = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = 'Memproses AI...';
+
+      try {
+        const useRemote = state.aiConfig.provider !== 'local' && state.aiConfig.apiKey.trim() !== '';
+        if (useRemote) {
+          await callRemoteAI(classStudents, kkm);
+          showToast(`Berhasil generate nilai via ${state.aiConfig.provider === 'aistudio' ? 'Google AI Studio' : 'OpenRouter'}!`);
+        } else {
+          runLocalScoring(classStudents, kkm);
+          showToast(`Berhasil generate nilai untuk kelas ${cls.name}!`);
+        }
+      } catch (err) {
+        runLocalScoring(classStudents, kkm);
+        showToast('API AI gagal/limit, otomatis memakai Mesin Pintar Lokal.');
+      } finally {
+        cls.stale = false;
+        btn.disabled = false;
+        btn.textContent = originalText;
+        saveState();
+        renderAll();
+      }
+    }
+
+    function getTop5Ids(classStudents) {
+      const generated = classStudents
+        .filter(s => s.nilaiAkhir !== null && s.nilaiAkhir !== undefined)
+        .sort((a, b) => b.nilaiAkhir - a.nilaiAkhir || computeNilaiAsli(b) - computeNilaiAsli(a));
+
+      const map = new Map();
+      generated.slice(0, 5).forEach((s, idx) => map.set(s.id, idx + 1));
+      return map;
+    }
+
+    function applySidebarState() {
+      const sb = document.getElementById('sidebar');
+      const expandBtn = document.getElementById('btnExpandSidebar');
+      if (state.sidebarCollapsed) {
+        sb.classList.add('collapsed');
+        expandBtn.style.display = 'inline-flex';
+      } else {
+        sb.classList.remove('collapsed');
+        expandBtn.style.display = 'none';
+      }
+    }
+
+    function openEditClassModal(clsId) {
+      const cls = state.classes.find(c => c.id === clsId);
+      if (!cls) return;
+      document.getElementById('editClassId').value = cls.id;
+      document.getElementById('editClassNameInput').value = cls.name;
+      document.getElementById('editClassKkmInput').value = cls.kkm;
+      openModal('modalEditClass');
+    }
+
+    function deleteClassById(clsId) {
+      if (state.classes.length <= 1) {
+        return showToast('Minimal harus ada 1 kelas.');
+      }
+      const cls = state.classes.find(c => c.id === clsId);
+      if (!cls) return;
+      if (!confirm(`Hapus kelas "${cls.name}" beserta seluruh data siswanya?`)) return;
+
+      state.classes = state.classes.filter(c => c.id !== clsId);
+      state.students = state.students.filter(s => s.classId !== clsId);
+      if (state.activeClassId === clsId) {
+        state.activeClassId = state.classes[0].id;
+      }
+      saveState();
+      closeModal('modalEditClass');
+      renderAll();
+      showToast(`Kelas ${cls.name} dihapus.`);
+    }
+
+    function renderSidebar() {
+      applySidebarState();
+      const container = document.getElementById('classList');
+      container.innerHTML = '';
+
+      state.classes.forEach(cls => {
+        const count = state.students.filter(s => s.classId === cls.id).length;
+        const item = document.createElement('div');
+        item.className = 'class-item' + (cls.id === state.activeClassId ? ' active' : '');
+        item.innerHTML = `
+          <div class="class-item-info">
+            <span class="class-item-name">${escapeHtml(cls.name)}</span>
+            <span class="class-meta">${count} siswa · KKM ${cls.kkm}</span>
+          </div>
+          <div class="class-item-actions">
+            <button class="btn-class-mini" title="Ubah nama/KKM kelas" data-edit-cls="${cls.id}">&#9998;</button>
+            <button class="btn-class-mini del" title="Hapus kelas" data-del-cls="${cls.id}">&times;</button>
+          </div>
+        `;
+        item.addEventListener('click', (e) => {
+          if (e.target.closest('[data-edit-cls]') || e.target.closest('[data-del-cls]')) return;
+          state.activeClassId = cls.id;
+          saveState(false);
+          renderAll();
+        });
+        item.querySelector('[data-edit-cls]').addEventListener('click', (e) => {
+          e.stopPropagation();
+          openEditClassModal(cls.id);
+        });
+        item.querySelector('[data-del-cls]').addEventListener('click', (e) => {
+          e.stopPropagation();
+          deleteClassById(cls.id);
+        });
+        container.appendChild(item);
+      });
+
+      const dot = document.getElementById('dbStatusDot');
+      const title = document.getElementById('dbStatusTitle');
+      if (state.gsheetUrl) {
+        dot.classList.add('connected');
+        title.textContent = 'DB: Google Sheets';
+      } else {
+        dot.classList.remove('connected');
+        title.textContent = 'DB: Lokal (Browser)';
+      }
+
+      const aiTitle = document.getElementById('aiStatusTitle');
+      const aiBadge = document.getElementById('activeAiBadge');
+      if (state.aiConfig.provider === 'aistudio' && state.aiConfig.apiKey) {
+        aiTitle.textContent = 'AI: Google AI Studio';
+        aiBadge.textContent = 'AI: Google AI Studio';
+      } else if (state.aiConfig.provider === 'openrouter' && state.aiConfig.apiKey) {
+        aiTitle.textContent = 'AI: OpenRouter';
+        aiBadge.textContent = 'AI: OpenRouter';
+      } else {
+        aiTitle.textContent = 'AI: Mesin Pintar Lokal';
+        aiBadge.textContent = 'AI: Lokal';
+      }
+    }
+
+    function renderStats(classStudents, kkm) {
+      const cls = getActiveClass();
+      document.getElementById('activeClassName').textContent = cls.name;
+      document.getElementById('activeKkmBadge').textContent = `KKM: ${kkm}`;
+      document.getElementById('staleBadge').style.display = cls.stale ? 'inline-flex' : 'none';
+
+      if (classStudents.length === 0) {
+        document.getElementById('statAvg').textContent = '-';
+        document.getElementById('statMax').textContent = '-';
+        document.getElementById('statMin').textContent = '-';
+        document.getElementById('statBelow').textContent = '0';
+        return;
+      }
+
+      const allGenerated = classStudents.every(s => s.nilaiAkhir !== null && s.nilaiAkhir !== undefined);
+      const values = classStudents.map(s => ({
+        nama: s.nama,
+        val: allGenerated ? Number(s.nilaiAkhir) : computeNilaiAsli(s)
+      }));
+
+      const avg = values.reduce((acc, v) => acc + v.val, 0) / values.length;
+      const sorted = [...values].sort((a, b) => b.val - a.val);
+      const belowRawCount = classStudents.filter(s => computeNilaiAsli(s) < kkm).length;
+
+      document.getElementById('statAvg').textContent = avg.toFixed(1);
+      document.getElementById('statAvgSub').textContent = allGenerated ? 'Berdasarkan Nilai Akhir' : 'Berdasarkan Nilai Asli';
+      document.getElementById('statMax').textContent = sorted[0].val;
+      document.getElementById('statMaxSub').textContent = sorted[0].nama;
+
+      const last = sorted[sorted.length - 1];
+      document.getElementById('statMin').textContent = last.val;
+      document.getElementById('statMinSub').textContent = last.nama;
+      document.getElementById('statBelow').textContent = `${belowRawCount} siswa`;
+    }
+
+    function renderTable() {
+      const cls = getActiveClass();
+      if (!cls) return;
+      const kkm = Number(cls.kkm);
+      const classStudents = state.students.filter(s => s.classId === cls.id);
+      renderStats(classStudents, kkm);
+
+      const top5Map = getTop5Ids(classStudents);
+
+      let list = classStudents.filter(s => {
+        const q = searchQuery.toLowerCase();
+        const matchesSearch = !q || s.nama.toLowerCase().includes(q) || String(s.nis).toLowerCase().includes(q);
+        if (!matchesSearch) return false;
+        if (currentFilter === 'below_kkm') return computeNilaiAsli(s) < kkm;
+        if (currentFilter === 'top5') return top5Map.has(s.id);
+        return true;
+      });
+
+      list.sort((a, b) => {
+        const rawA = computeNilaiAsli(a);
+        const rawB = computeNilaiAsli(b);
+        const finA = a.nilaiAkhir ?? -1;
+        const finB = b.nilaiAkhir ?? -1;
+
+        if (currentSort === 'below_kkm_first') {
+          const aLow = rawA < kkm ? 0 : 1;
+          const bLow = rawB < kkm ? 0 : 1;
+          if (aLow !== bLow) return aLow - bLow;
+          return rawA - rawB;
+        }
+        if (currentSort === 'final_desc') return finB - finA || rawB - rawA;
+        if (currentSort === 'final_asc') return finA - finB || rawA - rawB;
+        if (currentSort === 'raw_asc') return rawA - rawB;
+        if (currentSort === 'name_asc') return a.nama.localeCompare(b.nama);
+        return 0;
+      });
+
+      const tbody = document.getElementById('studentTableBody');
+      tbody.innerHTML = '';
+
+      if (list.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="13" style="text-align:center; padding:32px; color: var(--text-muted);">Belum ada data siswa. Gunakan tombol <strong>Upload Nilai &amp; KKM</strong> untuk mengunggah Excel.</td></tr>`;
+        return;
+      }
+
+      list.forEach((s, index) => {
+        const raw = computeNilaiAsli(s);
+        const isBelowKkm = raw < kkm;
+        const topRank = top5Map.get(s.id);
+
+        const tr = document.createElement('tr');
+        if (isBelowKkm) tr.classList.add('row-below-kkm');
+        else if (topRank) tr.classList.add('row-top5');
+
+        const badges = [];
+        if (topRank) badges.push(`<span class="badge badge-top">Top ${topRank}</span>`);
+        if (isBelowKkm) badges.push(`<span class="badge badge-kkm">&lt; KKM</span>`);
+
+        const skorHtml = s.skorAI !== null && s.skorAI !== undefined
+          ? `<div class="has-tooltip">
+               <span class="badge badge-boost num">+${s.skorAI}</span>
+               <div class="tooltip-box">${escapeHtml(s.breakdown || 'Skor rekomendasi AI')}</div>
+             </div>`
+          : `<span class="muted-dash">-</span>`;
+
+        const catatanAiHtml = s.catatanAI
+          ? `<div class="ai-note-text">${escapeHtml(s.catatanAI)}</div>`
+          : `<span class="muted-dash">Belum digenerate</span>`;
+
+        const nilaiAkhirHtml = s.nilaiAkhir !== null && s.nilaiAkhir !== undefined
+          ? `<span class="nilai-akhir-val num ${topRank ? 'nilai-akhir-top' : ''}">${s.nilaiAkhir}</span>`
+          : `<span class="muted-dash">-</span>`;
+
+        tr.innerHTML = `
+          <td class="cell-center num" style="color: var(--text-muted);">${index + 1}</td>
+          <td class="num" style="color: var(--text-secondary);">${escapeHtml(s.nis)}</td>
+          <td>
+            <div class="student-name">
+              <span>${escapeHtml(s.nama)}</span>
+              ${badges.join('')}
+            </div>
+          </td>
+          <td class="cell-center"><input type="number" class="inline-num" min="0" max="100" value="${s.tugas}" data-id="${s.id}" data-field="tugas" /></td>
+          <td class="cell-center"><input type="number" class="inline-num" min="0" max="100" value="${s.kerajinan}" data-id="${s.id}" data-field="kerajinan" /></td>
+          <td class="cell-center"><input type="number" class="inline-num" min="0" max="100" value="${s.uts}" data-id="${s.id}" data-field="uts" /></td>
+          <td class="cell-center"><input type="number" class="inline-num" min="0" max="100" value="${s.pas}" data-id="${s.id}" data-field="pas" /></td>
+          <td class="cell-center">
+            <span class="nilai-asli-val num ${isBelowKkm ? 'nilai-asli-low' : ''}">${raw}</span>
+          </td>
+          <td>
+            <textarea rows="2" class="inline-note" data-id="${s.id}" data-field="catatanGuru" placeholder="Tulis catatan guru...">${escapeHtml(s.catatanGuru || '')}</textarea>
+          </td>
+          <td class="cell-center">${skorHtml}</td>
+          <td>${catatanAiHtml}</td>
+          <td class="cell-center">${nilaiAkhirHtml}</td>
+          <td class="cell-center">
+            <button class="btn-icon-del" title="Hapus siswa" data-del="${s.id}">&times;</button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      tbody.querySelectorAll('.inline-num, .inline-note').forEach(el => {
+        el.addEventListener('change', (e) => {
+          const id = e.target.dataset.id;
+          const field = e.target.dataset.field;
+          const student = state.students.find(st => st.id === id);
+          if (!student) return;
+
+          if (field === 'catatanGuru') {
+            student.catatanGuru = e.target.value;
+          } else {
+            let val = Number(e.target.value);
+            if (isNaN(val)) val = 0;
+            student[field] = Math.max(0, Math.min(100, val));
+          }
+          cls.stale = true;
+          saveState();
+          renderTable();
+        });
+      });
+
+      tbody.querySelectorAll('[data-del]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          const id = e.currentTarget.dataset.del;
+          state.students = state.students.filter(st => st.id !== id);
+          cls.stale = true;
+          saveState();
+          renderAll();
+          showToast('Siswa dihapus.');
+        });
+      });
+    }
+
+    function renderAll() {
+      renderSidebar();
+      renderTable();
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function openModal(id) { document.getElementById(id).classList.add('open'); }
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+    document.querySelectorAll('[data-close]').forEach(btn => {
+      btn.addEventListener('click', () => closeModal(btn.dataset.close));
+    });
+    document.querySelectorAll('.modal-backdrop').forEach(bd => {
+      bd.addEventListener('click', (e) => { if (e.target === bd) bd.classList.remove('open'); });
+    });
+
+    // Events
+    document.getElementById('btnGenerateAI').addEventListener('click', generateClassGrades);
+    document.getElementById('searchInput').addEventListener('input', (e) => { searchQuery = e.target.value; renderTable(); });
+    document.getElementById('sortSelect').addEventListener('change', (e) => { currentSort = e.target.value; renderTable(); });
+
+    document.querySelectorAll('.filter-chips .chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        document.querySelectorAll('.filter-chips .chip').forEach(c => c.classList.remove('active'));
+        chip.classList.add('active');
+        currentFilter = chip.dataset.filter;
+        renderTable();
+      });
+    });
+
+    // Sidebar Toggle & Quick Edit Class
+    document.getElementById('btnMinimizeSidebar').addEventListener('click', () => {
+      state.sidebarCollapsed = true;
+      saveState(false);
+      applySidebarState();
+    });
+
+    document.getElementById('btnExpandSidebar').addEventListener('click', () => {
+      state.sidebarCollapsed = false;
+      saveState(false);
+      applySidebarState();
+    });
+
+    document.getElementById('btnQuickEditClass').addEventListener('click', () => {
+      openEditClassModal(state.activeClassId);
+    });
+
+    document.getElementById('btnSaveEditClass').addEventListener('click', () => {
+      const clsId = document.getElementById('editClassId').value;
+      const cls = state.classes.find(c => c.id === clsId);
+      if (!cls) return;
+      const newName = document.getElementById('editClassNameInput').value.trim();
+      const newKkm = Math.max(1, Math.min(100, Number(document.getElementById('editClassKkmInput').value) || 75));
+      if (!newName) return showToast('Nama kelas wajib diisi.');
+
+      if (cls.kkm !== newKkm) cls.stale = true;
+      cls.name = newName;
+      cls.kkm = newKkm;
+      saveState();
+      closeModal('modalEditClass');
+      renderAll();
+      showToast(`Kelas diperbarui menjadi ${newName}.`);
+    });
+
+    document.getElementById('btnDeleteClassModal').addEventListener('click', () => {
+      deleteClassById(document.getElementById('editClassId').value);
+    });
+
+    // Add Class
+    document.getElementById('btnOpenAddClass').addEventListener('click', () => {
+      document.getElementById('newClassName').value = '';
+      document.getElementById('newClassKkm').value = 75;
+      openModal('modalAddClass');
+    });
+
+    document.getElementById('btnSaveNewClass').addEventListener('click', () => {
+      const name = document.getElementById('newClassName').value.trim();
+      const kkm = Number(document.getElementById('newClassKkm').value) || 75;
+      if (!name) return showToast('Nama kelas wajib diisi.');
+
+      const id = 'kls-' + Date.now();
+      state.classes.push({ id, name, kkm, stale: false });
+      state.activeClassId = id;
+      saveState();
+      closeModal('modalAddClass');
+      renderAll();
+      showToast(`Kelas ${name} ditambahkan.`);
+    });
+
+    // Upload Excel & KKM
+    document.getElementById('btnOpenUploadModal').addEventListener('click', () => {
+      const cls = getActiveClass();
+      document.getElementById('kkmModalClassLabel').textContent = cls.name;
+      document.getElementById('editClassKkm').value = cls.kkm;
+      document.getElementById('excelFileInput').value = '';
+      openModal('modalUpload');
+    });
+
+    document.getElementById('btnUpdateKkm').addEventListener('click', () => {
+      const cls = getActiveClass();
+      const kkm = Math.max(1, Math.min(100, Number(document.getElementById('editClassKkm').value) || 75));
+      cls.kkm = kkm;
+      cls.stale = true;
+      saveState();
+      renderAll();
+      showToast(`KKM ${cls.name} diperbarui menjadi ${kkm}.`);
+    });
+
+    document.getElementById('btnDownloadTemplate').addEventListener('click', () => {
+      if (typeof XLSX === 'undefined') {
+        return showToast('Library Excel belum termuat. Periksa koneksi internet.');
+      }
+      const rows = [
+        ['NIS', 'Nama Siswa', 'Tugas', 'Kerajinan', 'UTS', 'PAS', 'Catatan Guru'],
+        ['2026001', 'Andi Pratama', 70, 90, 60, 56, 'Aktif bertanya di kelas, tugas tepat waktu'],
+        ['2026002', 'Budi Santoso', 68, 60, 64, 68, 'Jarang mengumpulkan tugas, pasif']
+      ];
+      const ws = XLSX.utils.aoa_to_sheet(rows);
+      ws['!cols'] = [{ wch: 12 }, { wch: 24 }, { wch: 10 }, { wch: 12 }, { wch: 10 }, { wch: 10 }, { wch: 42 }];
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Template_Nilai');
+      XLSX.writeFile(wb, 'Template_Nilai_OlahNilai.xlsx');
+      showToast('Template Excel berhasil diunduh.');
+    });
+
+    document.getElementById('excelFileInput').addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      if (typeof XLSX === 'undefined') {
+        return showToast('Library Excel belum termuat.');
+      }
+
+      const reader = new FileReader();
+      reader.onload = (evt) => {
+        try {
+          const data = new Uint8Array(evt.target.result);
+          const workbook = XLSX.read(data, { type: 'array' });
+          const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+          const jsonRows = XLSX.utils.sheet_to_json(firstSheet, { defval: '' });
+
+          if (!jsonRows.length) return showToast('File Excel kosong.');
+
+          const cls = getActiveClass();
+          const replaceAll = document.getElementById('chkReplaceClass').checked;
+          if (replaceAll) {
+            state.students = state.students.filter(s => s.classId !== cls.id);
+          }
+
+          let importedCount = 0;
+          jsonRows.forEach((row, idx) => {
+            const norm = {};
+            Object.keys(row).forEach(k => { norm[k.trim().toLowerCase()] = row[k]; });
+
+            const nama = String(norm['nama siswa'] || norm['nama'] || '').trim();
+            if (!nama) return;
+
+            state.students.push({
+              id: 's-' + Date.now() + '-' + idx,
+              classId: cls.id,
+              nis: String(norm['nis'] || (2026001 + idx)),
+              nama,
+              tugas: Math.max(0, Math.min(100, Number(norm['tugas']) || 0)),
+              kerajinan: Math.max(0, Math.min(100, Number(norm['kerajinan']) || 0)),
+              uts: Math.max(0, Math.min(100, Number(norm['uts']) || 0)),
+              pas: Math.max(0, Math.min(100, Number(norm['pas']) || 0)),
+              catatanGuru: String(norm['catatan guru'] || norm['catatan'] || '').trim(),
+              skorAI: null,
+              catatanAI: '',
+              nilaiAkhir: null,
+              breakdown: ''
+            });
+            importedCount++;
+          });
+
+          cls.stale = true;
+          saveState();
+          closeModal('modalUpload');
+          renderAll();
+          showToast(`Berhasil mengimpor ${importedCount} siswa dari Excel!`);
+        } catch (err) {
+          showToast('Gagal membaca file Excel. Pastikan format sesuai template.');
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    });
+
+    // Formula Modal
+    function populateFormulaInputs(f) {
+      document.getElementById('fTugas').value = f.wTugas;
+      document.getElementById('fKerajinan').value = f.wKerajinan;
+      document.getElementById('fUts').value = f.wUts;
+      document.getElementById('fPas').value = f.wPas;
+      document.getElementById('fBonusKerajinan').value = f.bonusKerajinan;
+      document.getElementById('fBonusCatatan').value = f.bonusCatatan;
+      document.getElementById('fFaktorDorong').value = f.faktorDorong;
+      document.getElementById('fCapMax').value = f.capMax;
+      updateWeightHint();
+    }
+
+    function updateWeightHint() {
+      const sum = ['fTugas', 'fKerajinan', 'fUts', 'fPas']
+        .reduce((acc, id) => acc + (Number(document.getElementById(id).value) || 0), 0);
+      const hint = document.getElementById('weightSumHint');
+      hint.textContent = `Total bobot: ${sum}%` + (sum !== 100 ? ' (disarankan total 100%)' : '');
+      hint.style.color = sum !== 100 ? 'var(--coral-text)' : 'var(--text-muted)';
+    }
+
+    ['fTugas', 'fKerajinan', 'fUts', 'fPas'].forEach(id => {
+      document.getElementById(id).addEventListener('input', updateWeightHint);
+    });
+
+    document.getElementById('btnOpenFormulaModal').addEventListener('click', () => {
+      populateFormulaInputs(state.formula);
+      openModal('modalFormula');
+    });
+
+    document.getElementById('btnResetFormula').addEventListener('click', () => populateFormulaInputs(DEFAULT_FORMULA));
+
+    document.getElementById('btnSaveFormula').addEventListener('click', () => {
+      state.formula = {
+        wTugas: Number(document.getElementById('fTugas').value) || 0,
+        wKerajinan: Number(document.getElementById('fKerajinan').value) || 0,
+        wUts: Number(document.getElementById('fUts').value) || 0,
+        wPas: Number(document.getElementById('fPas').value) || 0,
+        bonusKerajinan: Number(document.getElementById('fBonusKerajinan').value) || 0,
+        bonusCatatan: Number(document.getElementById('fBonusCatatan').value) || 0,
+        faktorDorong: Number(document.getElementById('fFaktorDorong').value) || 0,
+        capMax: Number(document.getElementById('fCapMax').value) || 98
+      };
+      state.classes.forEach(c => { c.stale = true; });
+      saveState();
+      closeModal('modalFormula');
+      renderAll();
+      showToast('Formula disimpan. Klik Generate Nilai untuk memperbarui hasil.');
+    });
+
+    // Export Excel (.xlsx)
+    document.getElementById('btnExportExcel').addEventListener('click', () => {
+      if (typeof XLSX === 'undefined') {
+        return showToast('Library Excel belum termuat. Periksa koneksi internet.');
+      }
+      const cls = getActiveClass();
+      const rows = state.students.filter(s => s.classId === cls.id);
+      if (!rows.length) return showToast('Belum ada data siswa untuk diexport.');
+
+      const tanggal = new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' });
+      const sheetData = [
+        [`REKAP PENGOLAHAN NILAI SISWA — KELAS ${cls.name}`],
+        [`KKM: ${cls.kkm}  |  Jumlah Siswa: ${rows.length}  |  Tanggal Export: ${tanggal}`],
+        [],
+        ['No', 'NIS', 'Nama Siswa', 'Tugas', 'Kerajinan', 'UTS', 'PAS', 'Nilai Asli', 'Status Awal', 'Catatan Guru', 'Skor Tambah (AI)', 'Catatan AI', 'Nilai Akhir']
+      ];
+
+      rows.forEach((s, idx) => {
+        const raw = computeNilaiAsli(s);
+        const statusAwal = raw < Number(cls.kkm) ? 'Di Bawah KKM' : 'Tuntas';
+        sheetData.push([
+          idx + 1,
+          s.nis,
+          s.nama,
+          Number(s.tugas),
+          Number(s.kerajinan),
+          Number(s.uts),
+          Number(s.pas),
+          raw,
+          statusAwal,
+          s.catatanGuru || '-',
+          s.skorAI !== null && s.skorAI !== undefined ? `+${s.skorAI}` : '-',
+          s.catatanAI || 'Belum digenerate',
+          s.nilaiAkhir !== null && s.nilaiAkhir !== undefined ? Number(s.nilaiAkhir) : '-'
+        ]);
+      });
+
+      const avgRaw = (rows.reduce((a, s) => a + computeNilaiAsli(s), 0) / rows.length).toFixed(1);
+      const allGen = rows.every(s => s.nilaiAkhir !== null && s.nilaiAkhir !== undefined);
+      const avgFinal = allGen
+        ? (rows.reduce((a, s) => a + Number(s.nilaiAkhir), 0) / rows.length).toFixed(1)
+        : '-';
+
+      sheetData.push([]);
+      sheetData.push(['', '', 'Rata-rata Kelas', '', '', '', '', Number(avgRaw), '', '', '', '', allGen ? Number(avgFinal) : '-']);
+
+      const ws = XLSX.utils.aoa_to_sheet(sheetData);
+      ws['!merges'] = [
+        { s: { r: 0, c: 0 }, e: { r: 0, c: 12 } },
+        { s: { r: 1, c: 0 }, e: { r: 1, c: 12 } }
+      ];
+      ws['!cols'] = [
+        { wch: 5 },   // No
+        { wch: 12 },  // NIS
+        { wch: 24 },  // Nama Siswa
+        { wch: 9 },   // Tugas
+        { wch: 11 },  // Kerajinan
+        { wch: 9 },   // UTS
+        { wch: 9 },   // PAS
+        { wch: 11 },  // Nilai Asli
+        { wch: 15 },  // Status Awal
+        { wch: 36 },  // Catatan Guru
+        { wch: 16 },  // Skor Tambah AI
+        { wch: 44 },  // Catatan AI
+        { wch: 12 }   // Nilai Akhir
+      ];
+
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, cls.name.slice(0, 31));
+
+      const f = state.formula;
+      const formulaSheet = XLSX.utils.aoa_to_sheet([
+        ['Parameter Formula Penilaian', 'Nilai'],
+        ['Bobot Tugas (%)', f.wTugas],
+        ['Bobot Kerajinan (%)', f.wKerajinan],
+        ['Bobot UTS (%)', f.wUts],
+        ['Bobot PAS (%)', f.wPas],
+        ['Maks. Bonus Kerajinan', f.bonusKerajinan],
+        ['Maks. Bonus Catatan Positif', f.bonusCatatan],
+        ['Faktor Dorongan Proporsional', f.faktorDorong],
+        ['Batas Maksimal Nilai Akhir', f.capMax]
+      ]);
+      formulaSheet['!cols'] = [{ wch: 30 }, { wch: 12 }];
+      XLSX.utils.book_append_sheet(wb, formulaSheet, 'Pengaturan_Formula');
+
+      XLSX.writeFile(wb, `Rekap_Nilai_${cls.name.replace(/\s+/g, '_')}.xlsx`);
+      showToast(`Rekap nilai ${cls.name} berhasil diexport ke Excel (.xlsx)!`);
+    });
+
+    // Modal Koneksi GSheet & AI
+    function toggleAiFields() {
+      const prov = document.getElementById('aiProviderSelect').value;
+      document.getElementById('aiApiFields').style.display = prov === 'local' ? 'none' : 'block';
+      const modelInput = document.getElementById('aiModelInput');
+      if (prov === 'aistudio' && (!modelInput.value || modelInput.value.includes('/'))) {
+        modelInput.value = 'gemini-2.5-flash';
+      } else if (prov === 'openrouter' && (!modelInput.value || !modelInput.value.includes('/'))) {
+        modelInput.value = 'google/gemini-2.5-flash';
+      }
+    }
+
+    document.getElementById('aiProviderSelect').addEventListener('change', toggleAiFields);
+
+    document.getElementById('btnOpenConnModal').addEventListener('click', () => {
+      document.getElementById('gsheetUrlInput').value = state.gsheetUrl || '';
+      document.getElementById('aiProviderSelect').value = state.aiConfig.provider || 'local';
+      document.getElementById('aiApiKeyInput').value = state.aiConfig.apiKey || '';
+      document.getElementById('aiModelInput').value = state.aiConfig.model || 'gemini-2.5-flash';
+      toggleAiFields();
+      openModal('modalConn');
+    });
+
+    document.getElementById('btnSaveConn').addEventListener('click', () => {
+      state.gsheetUrl = document.getElementById('gsheetUrlInput').value.trim();
+      state.aiConfig = {
+        provider: document.getElementById('aiProviderSelect').value,
+        apiKey: document.getElementById('aiApiKeyInput').value.trim(),
+        model: document.getElementById('aiModelInput').value.trim()
+      };
+      saveState(false);
+      closeModal('modalConn');
+      renderAll();
+      showToast('Pengaturan koneksi GSheet & AI disimpan.');
+    });
+
+    async function syncToGsheet(notify = true) {
+      if (!state.gsheetUrl) return showToast('Isi URL Google Sheet terlebih dahulu.');
+      try {
+        await fetch(state.gsheetUrl, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'syncAll',
+            classes: state.classes,
+            students: state.students,
+            formula: state.formula
+          })
+        });
+        if (notify) showToast('Data berhasil dikirim ke Google Sheets.');
+      } catch {
+        if (notify) showToast('Gagal mengirim ke Google Sheets.');
+      }
+    }
+
+    async function pullFromGsheet() {
+      const urlInput = document.getElementById('gsheetUrlInput').value.trim();
+      if (!urlInput) return showToast('Isi URL Google Sheet terlebih dahulu.');
+      state.gsheetUrl = urlInput;
+      try {
+        const res = await fetch(state.gsheetUrl);
+        const data = await res.json();
+        if (data.classes && data.classes.length) state.classes = data.classes;
+        if (data.students) state.students = data.students;
+        if (data.formula) state.formula = { ...DEFAULT_FORMULA, ...data.formula };
+        if (state.classes.length && !state.classes.find(c => c.id === state.activeClassId)) {
+          state.activeClassId = state.classes[0].id;
+        }
+        saveState(false);
+        renderAll();
+        closeModal('modalConn');
+        showToast('Data berhasil dimuat dari Google Sheets.');
+      } catch {
+        showToast('Gagal memuat dari Google Sheets. Pastikan Web App dapat diakses.');
+      }
+    }
+
+    document.getElementById('btnPushGsheet').addEventListener('click', () => {
+      state.gsheetUrl = document.getElementById('gsheetUrlInput').value.trim();
+      syncToGsheet(true);
+    });
+    document.getElementById('btnPullGsheet').addEventListener('click', pullFromGsheet);
+
+    renderAll();
+  </script>
+</body>
+</html>
