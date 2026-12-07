@@ -13,6 +13,7 @@
 const SHEET_CLASSES = 'Kelas';
 const SHEET_STUDENTS = 'Siswa_Nilai';
 const SHEET_FORMULA = 'Pengaturan_Formula';
+const SHEET_KEYWORDS = 'Kata_Kunci';
 
 function ensureSheets_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -39,11 +40,17 @@ function ensureSheets_() {
     shFormula.appendRow(['key', 'value']);
   }
 
-  return { shClass, shStudent, shFormula };
+  let shKeywords = ss.getSheetByName(SHEET_KEYWORDS);
+  if (!shKeywords) {
+    shKeywords = ss.insertSheet(SHEET_KEYWORDS);
+    shKeywords.appendRow(['type', 'word']);
+  }
+
+  return { shClass, shStudent, shFormula, shKeywords };
 }
 
 function doGet() {
-  const { shClass, shStudent, shFormula } = ensureSheets_();
+  const { shClass, shStudent, shFormula, shKeywords } = ensureSheets_();
 
   const classRows = shClass.getDataRange().getValues();
   const classes = [];
@@ -87,13 +94,26 @@ function doGet() {
     if (r[0]) formula[String(r[0])] = Number(r[1]);
   }
 
+  const kwRows = shKeywords.getDataRange().getValues();
+  const keywords = { positive: [], negative: [] };
+  for (let i = 1; i < kwRows.length; i++) {
+    const r = kwRows[i];
+    if (r[0] === 'positive' && r[1]) keywords.positive.push(String(r[1]));
+    if (r[0] === 'negative' && r[1]) keywords.negative.push(String(r[1]));
+  }
+
+  const responseObj = { classes, students, formula };
+  if (keywords.positive.length > 0 || keywords.negative.length > 0) {
+    responseObj.keywords = keywords;
+  }
+
   return ContentService
-    .createTextOutput(JSON.stringify({ classes, students, formula }))
+    .createTextOutput(JSON.stringify(responseObj))
     .setMimeType(ContentService.MimeType.JSON);
 }
 
 function doPost(e) {
-  const { shClass, shStudent, shFormula } = ensureSheets_();
+  const { shClass, shStudent, shFormula, shKeywords } = ensureSheets_();
   const payload = JSON.parse(e.postData.contents || '{}');
 
   if (payload.action === 'syncAll') {
@@ -139,6 +159,15 @@ function doPost(e) {
       formulaData.push([k, Number(f[k])]);
     });
     shFormula.getRange(1, 1, formulaData.length, 2).setValues(formulaData);
+
+    // Sync Keywords
+    if (payload.keywords) {
+      shKeywords.clearContents();
+      const kwData = [['type', 'word']];
+      (payload.keywords.positive || []).forEach(w => kwData.push(['positive', String(w)]));
+      (payload.keywords.negative || []).forEach(w => kwData.push(['negative', String(w)]));
+      shKeywords.getRange(1, 1, kwData.length, 2).setValues(kwData);
+    }
   }
 
   return ContentService

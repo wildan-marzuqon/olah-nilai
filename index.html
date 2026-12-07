@@ -1491,9 +1491,14 @@
             <h2 style="margin:0;">Daftar Kata Kunci Catatan Guru (Bisa Ditambah Sendiri)</h2>
             <button class="btn" id="btnResetKeywords" style="padding:5px 10px; font-size:12px;">Reset Kata Default</button>
           </div>
-          <p style="margin:0 0 12px; font-size:13px; color: var(--text-secondary);">
-            Sistem mengenali kata-kata di bawah ini saat membaca kolom <strong>Catatan Guru</strong>. Anda bisa menambah atau menghapus kata sesuai kebiasaan penulisan di sekolah.
+          <p style="margin:0 0 10px; font-size:13px; color: var(--text-secondary);">
+            Sistem mengenali kata-kata di bawah ini saat membaca kolom <strong>Catatan Guru</strong>. Anda bisa menambah atau menghapus kata sesuai kebiasaan penulisan di sekolah (tersimpan otomatis di browser &amp; Google Sheets).
           </p>
+          <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px; font-size:12px;">
+            <span class="badge badge-top" style="padding:5px 10px;">Catatan Positif: <strong>+2.6 s.d. +3.5 poin</strong> (1 kata = 75%, &ge;2 kata = 100% bonus)</span>
+            <span class="badge" style="padding:5px 10px; background: var(--sky-bg); color: var(--sky-text); border: 1px solid var(--sky-border);">Catatan Netral / Kosong: <strong>+0.8 poin</strong></span>
+            <span class="badge badge-kkm" style="padding:5px 10px;">Catatan Negatif / Pasif: <strong>+0 poin</strong> (tanpa bonus)</span>
+          </div>
           <div class="kw-grid">
             <div class="kw-box" style="background: var(--mint-bg); border-color: var(--mint-border);">
               <strong style="color: var(--mint-text); font-size:13.5px;">Kata Aktif / Positif (Menambah Skor)</strong>
@@ -2466,7 +2471,7 @@ Balas HANYA JSON valid berbentuk array objek dengan format persis:
           const idx = Number(e.currentTarget.dataset.kwIdx);
           state.keywords[type].splice(idx, 1);
           state.classes.forEach(c => { c.stale = true; });
-          saveState(false);
+          saveState();
           renderKeywords();
           renderTable();
           showToast('Kata kunci dihapus.');
@@ -2484,7 +2489,7 @@ Balas HANYA JSON valid berbentuk array objek dengan format persis:
       state.keywords[type].push(val);
       input.value = '';
       state.classes.forEach(c => { c.stale = true; });
-      saveState(false);
+      saveState();
       renderKeywords();
       renderTable();
       showToast(`Kata "${val}" ditambahkan.`);
@@ -2496,7 +2501,7 @@ Balas HANYA JSON valid berbentuk array objek dengan format persis:
     document.getElementById('inNegKeyword').addEventListener('keydown', (e) => { if (e.key === 'Enter') addKeyword('negative', 'inNegKeyword'); });
     document.getElementById('btnResetKeywords').addEventListener('click', () => {
       state.keywords = { positive: [...DEFAULT_POS_WORDS], negative: [...DEFAULT_NEG_WORDS] };
-      saveState(false);
+      saveState();
       renderKeywords();
       showToast('Daftar kata kunci dikembalikan ke default.');
     });
@@ -2856,7 +2861,8 @@ Balas HANYA JSON valid berbentuk array objek dengan format persis:
             action: 'syncAll',
             classes: state.classes,
             students: state.students,
-            formula: state.formula
+            formula: state.formula,
+            keywords: state.keywords
           })
         });
         if (notify) showToast('Data berhasil dikirim ke Google Sheets.');
@@ -2875,6 +2881,7 @@ Balas HANYA JSON valid berbentuk array objek dengan format persis:
         if (data.classes && data.classes.length) state.classes = data.classes;
         if (data.students) state.students = data.students;
         if (data.formula) state.formula = { ...DEFAULT_FORMULA, ...data.formula };
+        if (data.keywords) state.keywords = data.keywords;
         if (state.classes.length && !state.classes.find(c => c.id === state.activeClassId)) {
           state.activeClassId = state.classes[0].id;
         }
