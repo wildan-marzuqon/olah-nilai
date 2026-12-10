@@ -791,7 +791,7 @@
       max-height: 92vh;
       overflow-y: auto;
       box-shadow: var(--shadow-md);
-      padding: 20px 22px;
+      padding: 20px 22px 0;
     }
 
     .modal-header {
@@ -885,11 +885,15 @@
     .upload-dropzone:hover { background: #D9EFEA; }
 
     .modal-footer {
+      position: sticky;
+      bottom: 0;
+      z-index: 10;
+      background: var(--bg-surface);
       display: flex;
       justify-content: flex-end;
       gap: 8px;
-      margin-top: 14px;
-      padding-top: 14px;
+      margin: 14px -22px 0;
+      padding: 13px 22px 18px;
       border-top: 1px solid var(--border);
     }
 
