@@ -1,13 +1,11 @@
 /**
- * OlahNilai - Google Apps Script Backend
+ * OlahNilai - Google Apps Script Backend (v3: Akademik STS/SAS + Non-Akademik + Kata Kunci)
  *
- * Cara Pasang:
- * 1. Buat Google Spreadsheet baru.
- * 2. Buka menu Extensions > Apps Script.
- * 3. Hapus isi default, paste seluruh kode ini, lalu Save.
- * 4. Klik Deploy > New deployment > pilih type "Web app".
- * 5. Execute as: "Me", Who has access: "Anyone".
- * 6. Klik Deploy, salin Web App URL, lalu tempel di aplikasi OlahNilai ("Atur Koneksi Google Sheet").
+ * Cara Pasang / Update:
+ * 1. Buka Google Spreadsheet > Extensions > Apps Script.
+ * 2. Paste seluruh kode ini lalu Save.
+ * 3. Deploy > New deployment (atau Manage deployments > Edit > New version) > Web app.
+ * 4. Execute as: "Me", Who has access: "Anyone".
  */
 
 const SHEET_CLASSES = 'Kelas';
@@ -29,7 +27,8 @@ function ensureSheets_() {
     shStudent = ss.insertSheet(SHEET_STUDENTS);
     shStudent.appendRow([
       'id', 'classId', 'nis', 'nama',
-      'tugas', 'kerajinan', 'uts', 'pas',
+      'tugas', 'sts', 'sas',
+      'kehadiran', 'keaktifan', 'kerajinan',
       'catatanGuru', 'skorAI', 'catatanAI', 'nilaiAkhir', 'breakdown'
     ]);
   }
@@ -76,14 +75,16 @@ function doGet() {
       nis: String(r[2]),
       nama: String(r[3]),
       tugas: Number(r[4]) || 0,
-      kerajinan: Number(r[5]) || 0,
-      uts: Number(r[6]) || 0,
-      pas: Number(r[7]) || 0,
-      catatanGuru: String(r[8] || ''),
-      skorAI: r[9] === '' || r[9] === null ? null : Number(r[9]),
-      catatanAI: String(r[10] || ''),
-      nilaiAkhir: r[11] === '' || r[11] === null ? null : Number(r[11]),
-      breakdown: String(r[12] || '')
+      sts: Number(r[5]) || 0,
+      sas: Number(r[6]) || 0,
+      kehadiran: String(r[7] || 'Sedang'),
+      keaktifan: String(r[8] || 'Sedang'),
+      kerajinan: String(r[9] || 'Sedang'),
+      catatanGuru: String(r[10] || ''),
+      skorAI: r[11] === '' || r[11] === null ? null : Number(r[11]),
+      catatanAI: String(r[12] || ''),
+      nilaiAkhir: r[13] === '' || r[13] === null ? null : Number(r[13]),
+      breakdown: String(r[14] || '')
     });
   }
 
@@ -91,7 +92,13 @@ function doGet() {
   const formula = {};
   for (let i = 1; i < formulaRows.length; i++) {
     const r = formulaRows[i];
-    if (r[0]) formula[String(r[0])] = Number(r[1]);
+    if (!r[0]) continue;
+    const key = String(r[0]);
+    if (key === 'useCatatanGuru') {
+      formula[key] = r[1] === true || r[1] === 'TRUE' || r[1] === 'true';
+    } else {
+      formula[key] = Number(r[1]);
+    }
   }
 
   const kwRows = shKeywords.getDataRange().getValues();
@@ -117,7 +124,6 @@ function doPost(e) {
   const payload = JSON.parse(e.postData.contents || '{}');
 
   if (payload.action === 'syncAll') {
-    // Sync Classes
     shClass.clearContents();
     const classData = [['id', 'name', 'kkm', 'stale']];
     (payload.classes || []).forEach(c => {
@@ -125,23 +131,22 @@ function doPost(e) {
     });
     shClass.getRange(1, 1, classData.length, 4).setValues(classData);
 
-    // Sync Students
     shStudent.clearContents();
     const studentData = [[
       'id', 'classId', 'nis', 'nama',
-      'tugas', 'kerajinan', 'uts', 'pas',
+      'tugas', 'sts', 'sas',
+      'kehadiran', 'keaktifan', 'kerajinan',
       'catatanGuru', 'skorAI', 'catatanAI', 'nilaiAkhir', 'breakdown'
     ]];
     (payload.students || []).forEach(s => {
       studentData.push([
-        s.id,
-        s.classId,
-        s.nis,
-        s.nama,
+        s.id, s.classId, s.nis, s.nama,
         Number(s.tugas) || 0,
-        Number(s.kerajinan) || 0,
-        Number(s.uts) || 0,
-        Number(s.pas) || 0,
+        Number(s.sts) || 0,
+        Number(s.sas) || 0,
+        String(s.kehadiran || 'Sedang'),
+        String(s.keaktifan || 'Sedang'),
+        String(s.kerajinan || 'Sedang'),
         s.catatanGuru || '',
         s.skorAI === null || s.skorAI === undefined ? '' : Number(s.skorAI),
         s.catatanAI || '',
@@ -149,18 +154,16 @@ function doPost(e) {
         s.breakdown || ''
       ]);
     });
-    shStudent.getRange(1, 1, studentData.length, 13).setValues(studentData);
+    shStudent.getRange(1, 1, studentData.length, 15).setValues(studentData);
 
-    // Sync Formula
     shFormula.clearContents();
     const formulaData = [['key', 'value']];
     const f = payload.formula || {};
     Object.keys(f).forEach(k => {
-      formulaData.push([k, Number(f[k])]);
+      formulaData.push([k, k === 'useCatatanGuru' ? Boolean(f[k]) : Number(f[k])]);
     });
     shFormula.getRange(1, 1, formulaData.length, 2).setValues(formulaData);
 
-    // Sync Keywords
     if (payload.keywords) {
       shKeywords.clearContents();
       const kwData = [['type', 'word']];

@@ -1,98 +1,66 @@
-# Brief & Technical Requirements — OlahNilai (Platform Pengolahan Nilai Siswa)
+# Brief & Technical Requirements — OlahNilai v3 (Platform Pengolahan Nilai Siswa)
 
-Dokumen ini disusun sebagai acuan lengkap bagi AI atau developer berikutnya yang akan melanjutkan, menyempurnakan, atau mengintegrasikan fitur tambahan pada aplikasi **OlahNilai**.
+Dokumen ini menjadi acuan lengkap bagi AI atau developer berikutnya yang akan melanjutkan atau mengembangkan aplikasi **OlahNilai**.
 
 ---
 
-## 1. Latar Belakang & Masalah Pengguna
+## 1. Latar Belakang & Aturan Bisnis Mutlak
 - **Target Pengguna:** Guru sekolah (pengguna awam / non-teknis).
-- **Masalah Utama:**
-  1. Guru kesulitan menentukan **nilai akhir siswa**, terutama untuk siswa yang nilainya masih di bawah **KKM** (berapa poin harus dinaikkan agar adil).
-  2. Jika hanya siswa di bawah KKM yang dinaikkan (*katrol*), siswa yang nilainya sudah pas di atas KKM sering kali **kesalip** atau nilainya menjadi **sama** dengan siswa yang tadinya di bawah KKM.
-  3. Siswa yang aktif/rajin dengan nilai ujian kurang harus mendapatkan perlakuan/penambahan skor yang berbeda dengan siswa yang pasif/kurang rajin.
+- **Aturan Mutlak:**
+  1. **Wajib $\ge$ KKM:** Setelah proses generate, tidak boleh ada siswa dengan `Nilai Akhir < KKM`.
+  2. **Proporsional (Anti-Sama di KKM):** Siswa dengan nilai asli `50` dan siswa dengan nilai asli `70` tidak boleh berakhir sama-sama di angka KKM (`75`). Kenaikan harus proporsional mengikuti jarak nilai aslinya.
+  3. **Anti-Kesalip:** Siswa yang sudah tuntas ($\ge$ KKM) ikut terdorong halus secara proporsional agar tidak kesalip oleh siswa yang dikatrol.
+  4. **Pemisahan Akademik vs Non-Akademik:**
+     - **Nilai Asli** dihitung murni dari **Nilai Akademik** (`Tugas`, `STS`, `SAS`).
+     - **Tambahan Nilai** berasal dari **Blok Non-Akademik** (`Kehadiran`, `Keaktifan`, `Kerajinan` dengan pilihan `Tinggi / Sedang / Rendah`) dan **Catatan Guru (Opsional)** yang bobot persentasenya dapat diatur.
+  5. **Generate Eksplisit:** Kolom `Skor Tambah`, `Catatan Sistem / AI`, dan `Nilai Akhir` baru terisi setelah klik tombol **Generate Nilai (AI)**.
 
 ---
 
-## 2. Aturan Bisnis Mutlak (Non-Negotiable Rules)
-1. **Tidak Boleh Ada Nilai Akhir < KKM:** Setiap siswa setelah proses generate wajib memiliki `Nilai Akhir >= KKM`.
-2. **Diferensiasi Nilai (Tidak Seragam):** Nilai akhir satu kelas tidak boleh sama rata; harus mencerminkan kombinasi nilai akademik, kerajinan, dan catatan guru.
-3. **Dorongan Proporsional (Anti-Kesalip):** Jika di dalam kelas ada siswa di bawah KKM yang dikatrol, siswa yang sudah `>= KKM` harus **ikut terdorong secara proporsional** (meruncing mendekati batas maksimal/cap) agar urutan keadilan terjaga.
-4. **Alur Generate Eksplisit:** Kolom `Skor Tambah (AI)`, `Catatan AI`, dan `Nilai Akhir` **tidak muncul otomatis** saat input/upload nilai; ketiga kolom tersebut baru terisi setelah guru menekan tombol **"Generate Nilai (AI)"**. Jika ada perubahan nilai/catatan/formula setelahnya, sistem menampilkan indikator bahwa kelas perlu di-generate ulang.
-5. **Transparansi Catatan AI:** Kolom `Catatan AI` harus menjelaskan alasan kenaikan secara jelas, termasuk menuliskan secara eksplisit jika nilai siswa **ikut terdorong secara proporsional** karena efek katrol kelas.
+## 2. Algoritma Kurva Proporsional 2-Segmen + Non-Akademik
+
+### Tahap A — Kurva Proporsional Nilai Akademik
+Jika terdapat siswa di kelas dengan `Nilai Asli < KKM` (misal nilai terendah `minRaw`, `KKM = 75`, `Ruang Geser KKM = 5`, `Batas Maksimal = 98`):
+- **Segmen Bawah (`Nilai Asli < KKM`):**
+  $$\text{Kurva} = \text{KKM} + \frac{\text{Nilai Asli} - \text{minRaw}}{\text{KKM} - \text{minRaw}} \times \text{Ruang Geser}$$
+  - Contoh: `50` $\rightarrow$ `75.0`, `70` $\rightarrow$ `79.0`.
+- **Segmen Atas (`Nilai Asli} \ge \text{KKM`):**
+  $$\text{Kurva} = (\text{KKM} + \text{Ruang Geser}) + \frac{\text{Nilai Asli} - \text{KKM}}{\text{CapMax} - \text{KKM}} \times (\text{CapMax} - (\text{KKM} + \text{Ruang Geser}))$$
+  - Contoh: `75` $\rightarrow$ `80.0`, `76` $\rightarrow$ `80.8`, `92` $\rightarrow$ `93.3`.
+
+### Tahap B — Tambahan Non-Akademik & Catatan Guru (Opsional)
+1. **Non-Akademik:** Menjumlahkan poin dari `Kehadiran`, `Keaktifan`, dan `Kerajinan` sesuai tingkatan (`Tinggi / Sedang / Rendah`; default `1.5 / 0.5 / 0`).
+2. **Catatan Guru (Opsional):** Jika diaktifkan, kuota maksimalnya adalah `Total Maks. Non-Akademik × (Bobot Catatan % / 100)` (default `30%`). Kata positif memberi `75%–100%`, netral `20%`, negatif `0%`.
+3. **Nilai Akhir:** `round(Kurva + Non-Akademik + Catatan Guru)`, dibatasi minimal `KKM` dan maksimal `CapMax`.
 
 ---
 
-## 3. Struktur & Fitur Aplikasi (One-Page Static App)
-
-### A. Sidebar Kiri (Collapsible)
-- Dapat di-**minimize / sembunyikan** melalui tombol `«` di sidebar dan ditampilkan kembali lewat tombol `☰ Kelas` di header atas (status tersimpan di `localStorage`).
-- Menampilkan daftar kelas yang sudah dibuat beserta jumlah siswa dan nilai KKM masing-masing.
-- Mendukung **ubah nama/KKM kelas** (`✎`) dan **hapus kelas** (`×`, minimal 1 kelas harus tersisa).
-- Tombol **+ Tambah Kelas** (input nama kelas dan KKM awal).
-- Kartu status di bagian bawah menampilkan status **DB (Lokal / Google Sheets)** dan **AI (Lokal / Google AI Studio / OpenRouter)** beserta tombol **"Atur Koneksi GSheet & AI"**.
-
-### B. Header Atas & Statistik
-- Judul kelas aktif, badge KKM, badge mode AI aktif, dan indikator status perubahan (*Perlu Generate Ulang*).
-- 3 Tombol aksi utama:
-  - **Upload Nilai & KKM:** Pop-up untuk mengubah KKM kelas, mengunduh **Template Excel (`.xlsx`)**, dan mengunggah file Excel (`.xlsx` / `.xls` / `.csv`) untuk mengisi data siswa satu kelas sekaligus (menggunakan SheetJS di browser).
-  - **Atur Formula:** Pop-up untuk mengubah konfigurasi bobot dan parameter dorongan AI (disimpan permanen di `localStorage` dan Google Sheets), lengkap dengan **penjelasan cara kerja & contoh simulasi kasus** agar mudah dipahami oleh guru.
-  - **Generate Nilai (AI):** Menjalankan AI (Google AI Studio / OpenRouter jika API Key diisi, atau Mesin Pintar Lokal sebagai default/fallback) untuk seluruh siswa di kelas aktif.
-- 4 Kartu Statistik Ringkas (masing-masing dengan warna pastel berbeda):
-  - **Rata-rata Kelas** (Pastel Sky Blue)
-  - **Nilai Tertinggi** (Pastel Mint)
-  - **Nilai Terendah** (Pastel Amber)
-  - **Jumlah Siswa Di Bawah KKM** (Pastel Coral)
-
-### C. Tabel Utama (Inline Management)
-Seluruh pengelolaan data dilakukan langsung di tabel tanpa perlu membuka pop-up per siswa (tooltip hover diperbolehkan untuk detail rincian skor).
-- **Urutan Kolom:**
-  `No` | `NIS` | `Nama Siswa` | `Tugas` | `Kerajinan` | `UTS` | `PAS` | `Nilai Asli` | `Catatan Guru` | `Skor Tambah (AI)` | `Catatan AI` | `Nilai Akhir` | `Aksi (Hapus)`
-- **Inline Editing:** Nilai `Tugas`, `Kerajinan`, `UTS`, `PAS`, dan `Catatan Guru` dapat langsung diketik/diubah di dalam sel tabel.
-- **Highlight Visual:**
-  - **Di Bawah KKM (`Nilai Asli < KKM`):** Baris & badge coral pastel.
-  - **Top 5 Tertinggi (`Nilai Akhir`):** Baris & badge mint pastel bertuliskan `Top 1` s.d. `Top 5`.
-  - **Skor Tambah AI:** Badge lavender pastel dengan hover tooltip rincian perhitungan.
-- **Pencarian, Filter, & Sorting:**
-  - Search berdasarkan Nama atau NIS.
-  - Quick Filter: `Semua`, `Di Bawah KKM`, `Top 5 Tertinggi`.
-  - Sort: `Default`, `Di Bawah KKM Dulu`, `Nilai Akhir Tertinggi`, `Nilai Akhir Terendah`, `Nilai Asli Terendah`, `Nama (A–Z)`.
-  - Tombol `Export Excel (.xlsx)` per kelas (berisi sheet rekap nilai rapi dengan header kelas, KKM, rata-rata kelas, serta sheet `Pengaturan_Formula`).
+## 3. Struktur UI & Fitur Utama (One-Page Static App)
+- **Sidebar Kiri (Collapsible):** Minimize (`«`) / Expand (`☰ Kelas`), daftar kelas, tambah kelas, edit nama/KKM, hapus kelas, status & modal **Atur Koneksi GSheet & AI**, serta tombol **Panduan Penggunaan** (1 halaman penuh berisi alur 4 langkah, penjelasan algoritma sederhana, contoh kasus 5 siswa, dan daftar kata kunci aktif/pasif yang dapat diedit).
+- **Tabel Utama (Grouped Header 2 Blok + Blok Hasil):**
+  - **Data Siswa:** `No`, `NIS`, `Nama Siswa` (badge `< KKM` & `Top 1–5`).
+  - **Blok Nilai Akademik (Sky Blue):** `Tugas`, `STS`, `SAS`, `Nilai Asli`.
+  - **Blok Non-Akademik & Catatan (Lavender):** `Kehadiran`, `Keaktifan`, `Kerajinan` (dropdown pill inline `Tinggi / Sedang / Rendah`), `Catatan Guru (Opsional)`.
+  - **Blok Hasil Olahan (Teal):** `Skor Tambah` (hover tooltip rincian), `Catatan Sistem / AI`, `Nilai Akhir`.
+- **Pop-up Formula (Redesign 3 Blok + Prefilled + Live Simulasi):**
+  - Blok 1: Bobot Akademik (`Tugas 34%`, `STS 33%`, `SAS 33%`).
+  - Blok 2: Poin Non-Akademik (`Tinggi / Sedang / Rendah`) + Toggle & Bobot % Catatan Guru.
+  - Blok 3: `Ruang Geser KKM`, `Batas Maksimal`, serta **Simulasi Langsung 4 Siswa** yang update real-time saat angka diubah.
+- **Excel Upload & Export:** Download template `.xlsx`, upload `.xlsx`/`.csv`, dan **Export Excel (.xlsx)** rapi (2 sheet: rekap kelas + `Pengaturan_Formula`).
 
 ---
 
-## 4. Pedoman Desain UI/UX
-- **Tema:** Light mode dengan palet warna **pastel yang beragam namun tetap clean** (latar warm ivory `#FAF9F6`, sidebar `#F4F2EC`, aksen utama teal-emerald `#2A7B6F`, serta variasi pastel Sky Blue, Mint, Amber, Coral, dan Lavender pada kartu statistik dan badge).
-- **Anti-AI-Slop:** Hindari gradien mencolok, neon glow, shadow berat, atau dekorasi berlebihan. Gunakan tipografi rapi (`Plus Jakarta Sans` + `tabular-nums` untuk angka) agar guru awam langsung nyaman membaca tabel.
+## 4. Database Google Sheets (`Code.gs`)
+Menggunakan 1 Google Spreadsheet dengan 4 tab otomatis:
+1. **`Kelas`**: `id`, `name`, `kkm`, `stale`
+2. **`Siswa_Nilai`**: `id`, `classId`, `nis`, `nama`, `tugas`, `sts`, `sas`, `kehadiran`, `keaktifan`, `kerajinan`, `catatanGuru`, `skorAI`, `catatanAI`, `nilaiAkhir`, `breakdown`
+3. **`Pengaturan_Formula`**: `key`, `value`
+4. **`Kata_Kunci`**: `type`, `word`
 
 ---
 
-## 5. Integrasi AI (Google AI Studio & OpenRouter) + Fallback Lokal
-- Pengaturan dilakukan melalui modal **Atur Koneksi GSheet & AI**.
-- **Pilihan Provider:**
-  1. **Mode Pintar Lokal (Tanpa API Key):** Rule-based + analisis kata kunci sentimen catatan guru + kurva dorongan proporsional.
-  2. **Google AI Studio (Gemini API):** Endpoint `https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent` (default model `gemini-2.5-flash`).
-  3. **OpenRouter API:** Endpoint `https://openrouter.ai/api/v1/chat/completions` (default model `google/gemini-2.5-flash`).
-- **Keamanan:** API Key **tidak pernah di-hardcode** di dalam `index.html`; disimpan hanya di `localStorage` browser pengguna sehingga aman untuk di-host di static hosting publik.
-- **Guardrail Mutlak:** Hasil dari AI remote tetap divalidasi di sisi klien agar `Nilai Akhir >= KKM` dan `<= capMax`, serta otomatis fallback ke Mode Pintar Lokal jika API gagal/limit.
-
----
-
-## 6. Deployment & Static Hosting
-- Aplikasi ini berupa **single-file static HTML** (`index.html`) tanpa build step/bundler, sehingga siap langsung di-upload/deploy ke layanan static hosting seperti **Vercel**, **Cloudflare Pages**, **Netlify**, atau **GitHub Pages**.
-
----
-
-## 7. Arsitektur Database Google Sheets
-- File backend: [`Code.gs`](./Code.gs) (Google Apps Script Web App).
-- Menggunakan 1 Google Spreadsheet dengan 3 tab:
-  1. **`Kelas`**: `id`, `name`, `kkm`, `stale`
-  2. **`Siswa_Nilai`**: `id`, `classId`, `nis`, `nama`, `tugas`, `kerajinan`, `uts`, `pas`, `catatanGuru`, `skorAI`, `catatanAI`, `nilaiAkhir`, `breakdown`
-  3. **`Pengaturan_Formula`**: `key`, `value`
-
----
-
-## 8. Daftar File Saat Ini
-- `index.html` — Aplikasi web one-page lengkap (HTML + CSS + JS + SheetJS Excel).
-- `Template_Nilai_OlahNilai.xlsx` — Template Excel siap isi untuk guru.
-- `Code.gs` — Script backend Google Apps Script untuk Google Sheets.
+## 5. Daftar File
+- `index.html` — Aplikasi web one-page (siap deploy di Vercel / Cloudflare Pages / GitHub Pages).
+- `Code.gs` — Backend Google Apps Script Web App.
+- `Template_Nilai_OlahNilai.xlsx` — Template Excel terbaru (`Tugas, STS, SAS, Kehadiran, Keaktifan, Kerajinan, Catatan Guru`).
 - `BRIEF_REQUIREMENTS.md` — Dokumen brief & requirement ini.
