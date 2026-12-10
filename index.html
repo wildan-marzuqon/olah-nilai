@@ -521,12 +521,17 @@
     .chip-coral.active { background: var(--coral-bg); border-color: var(--coral-border); color: var(--coral-text); }
     .chip-mint.active { background: var(--mint-bg); border-color: var(--mint-border); color: var(--mint-text); }
 
-    .table-wrap { overflow-x: auto; }
+    .table-wrap { overflow-x: auto; position: relative; }
 
     table {
       width: 100%;
       border-collapse: collapse;
-      min-width: 1320px;
+    }
+
+    table.grade-table {
+      border-collapse: separate;
+      border-spacing: 0;
+      min-width: 1340px;
     }
 
     thead th {
@@ -549,7 +554,15 @@
       border-bottom: 1px solid var(--border);
     }
 
-    th.grp-identity { background: #F4F2EC; color: var(--text-secondary); border-right: 1px solid var(--border); }
+    th.grp-identity {
+      background: #F4F2EC;
+      color: var(--text-secondary);
+      border-right: 1px solid var(--border-strong);
+      position: sticky;
+      left: 0;
+      z-index: 6;
+      box-shadow: 2px 0 6px -2px rgba(30, 36, 33, 0.08);
+    }
     th.grp-academic { background: var(--sky-bg); color: var(--sky-text); border-right: 1px solid var(--sky-border); }
     th.grp-nonacademic { background: var(--lavender-bg); color: var(--lavender-text); border-right: 1px solid var(--lavender-border); }
     th.grp-result { background: var(--primary-soft); color: var(--primary); }
@@ -558,6 +571,41 @@
     th.sub-nonacademic { background: #FAF8FF; }
     th.sub-result { background: #F3FAF8; }
     th.col-divider, td.col-divider { border-right: 1px solid var(--border); }
+
+    /* Sticky Data Siswa Columns (No, NIS, Nama Siswa) */
+    .sticky-col {
+      position: sticky;
+      z-index: 3;
+      background: #FFFFFF;
+    }
+
+    thead th.sticky-col {
+      z-index: 5;
+      background: #F4F2EC;
+    }
+
+    .sticky-c1 {
+      left: 0;
+      width: 44px;
+      min-width: 44px;
+      max-width: 44px;
+    }
+
+    .sticky-c2 {
+      left: 44px;
+      width: 84px;
+      min-width: 84px;
+      max-width: 84px;
+    }
+
+    .sticky-c3 {
+      left: 128px;
+      width: 215px;
+      min-width: 215px;
+      max-width: 215px;
+      border-right: 1px solid var(--border-strong);
+      box-shadow: 2px 0 6px -2px rgba(30, 36, 33, 0.08);
+    }
 
     tbody td {
       padding: 8px 9px;
@@ -568,8 +616,11 @@
 
     tbody tr:last-child td { border-bottom: none; }
     tbody tr.row-below-kkm { background: #FFF9FA; }
+    tbody tr.row-below-kkm td.sticky-col { background: #FFF9FA; }
     tbody tr.row-top5 { background: #F4FBF7; }
+    tbody tr.row-top5 td.sticky-col { background: #F4FBF7; }
     tbody tr:hover { background: #F7F6F2; }
+    tbody tr:hover td.sticky-col { background: #F7F6F2; }
 
     .cell-center { text-align: center; }
 
@@ -881,8 +932,8 @@
     .guide-page {
       display: none;
       flex-direction: column;
-      gap: 18px;
-      max-width: 1000px;
+      gap: 16px;
+      width: 100%;
     }
 
     .guide-page.active { display: flex; }
@@ -891,16 +942,16 @@
       background: linear-gradient(135deg, var(--primary-soft), var(--sky-bg));
       border: 1px solid var(--primary-border);
       border-radius: var(--radius-lg);
-      padding: 22px 24px;
+      padding: 20px 24px;
       display: flex;
-      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 14px;
+      gap: 16px;
     }
 
-    .guide-hero h1 { margin: 0 0 4px; font-size: 22px; font-weight: 700; }
+    .guide-hero h1 { margin: 0 0 4px; font-size: 21px; font-weight: 700; }
     .guide-hero p { margin: 0; color: var(--text-secondary); font-size: 13.5px; }
+    .guide-hero .btn { white-space: nowrap; flex-shrink: 0; }
 
     .guide-steps {
       display: grid;
@@ -951,13 +1002,19 @@
 
     .algo-box {
       border-radius: var(--radius-md);
-      padding: 13px 14px;
+      padding: 14px 16px;
       border: 1px solid var(--border);
-      font-size: 12.5px;
-      line-height: 1.5;
+      font-size: 13px;
+      line-height: 1.55;
     }
 
-    .algo-box strong { display: block; margin-bottom: 4px; font-size: 13px; }
+    .algo-title {
+      display: block;
+      font-weight: 700;
+      margin-bottom: 5px;
+      font-size: 13.5px;
+      color: var(--text-primary);
+    }
 
     .guide-case-table {
       width: 100%;
@@ -1004,6 +1061,7 @@
       .app-shell { flex-direction: column; }
       .sidebar { width: 100%; height: auto; position: static; }
       .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .guide-hero { flex-wrap: wrap; }
       .guide-steps, .guide-algo-grid, .kw-grid { grid-template-columns: repeat(1, minmax(0, 1fr)); }
     }
   </style>
@@ -1113,7 +1171,7 @@
           </div>
 
           <div class="table-wrap">
-            <table>
+            <table class="grade-table">
               <thead>
                 <tr class="group-header">
                   <th colspan="3" class="grp-identity">Data Siswa</th>
@@ -1122,9 +1180,9 @@
                   <th colspan="4" class="grp-result">Hasil Olahan</th>
                 </tr>
                 <tr>
-                  <th class="cell-center" style="width:40px;">No</th>
-                  <th style="width:82px;">NIS</th>
-                  <th class="col-divider" style="min-width:160px;">Nama Siswa</th>
+                  <th class="cell-center sticky-col sticky-c1">No</th>
+                  <th class="sticky-col sticky-c2">NIS</th>
+                  <th class="sticky-col sticky-c3">Nama Siswa</th>
                   <th class="cell-center sub-academic">Tugas</th>
                   <th class="cell-center sub-academic">STS</th>
                   <th class="cell-center sub-academic">SAS</th>
@@ -1200,15 +1258,15 @@
           <h2>Bagaimana Algoritma Menentukan Nilai Akhir Secara Proporsional?</h2>
           <div class="guide-algo-grid">
             <div class="algo-box" style="background: var(--sky-bg); border-color: var(--sky-border);">
-              <strong>1. Nilai Asli (Murni Akademik)</strong>
+              <span class="algo-title">1. Nilai Asli (Murni Akademik)</span>
               Dihitung khusus dari <em>Tugas, STS, dan SAS</em> (default 34% / 33% / 33%, bisa diatur di <strong>Atur Formula</strong>).
             </div>
             <div class="algo-box" style="background: var(--mint-bg); border-color: var(--mint-border);">
-              <strong>2. Kurva Proporsional 2-Segmen</strong>
+              <span class="algo-title">2. Kurva Proporsional 2-Segmen</span>
               Agar nilai <strong>50</strong> dan <strong>70</strong> tidak berakhir sama-sama <strong>75</strong>, nilai di bawah KKM digeser proporsional dari KKM hingga <em>KKM + Ruang Geser</em>. Siswa yang sudah tuntas (&ge; KKM) ikut terdorong halus agar tidak kesalip.
             </div>
             <div class="algo-box" style="background: var(--lavender-bg); border-color: var(--lavender-border);">
-              <strong>3. Tambahan Non-Akademik &amp; Catatan</strong>
+              <span class="algo-title">3. Tambahan Non-Akademik &amp; Catatan</span>
               Poin dari <em>Kehadiran, Keaktifan, Kerajinan</em> (Tinggi/Sedang/Rendah) ditambahkan ke hasil kurva. <em>Catatan Guru</em> bersifat opsional dan bobot persentasenya bisa diatur di Formula.
             </div>
           </div>
@@ -2207,9 +2265,9 @@ Balas HANYA JSON valid berbentuk array objek:
           : `<span class="muted-dash">-</span>`;
 
         tr.innerHTML = `
-          <td class="cell-center num" style="color: var(--text-muted);">${index + 1}</td>
-          <td class="num" style="color: var(--text-secondary);">${escapeHtml(s.nis)}</td>
-          <td class="col-divider">
+          <td class="cell-center num sticky-col sticky-c1" style="color: var(--text-muted);">${index + 1}</td>
+          <td class="num sticky-col sticky-c2" style="color: var(--text-secondary);">${escapeHtml(s.nis)}</td>
+          <td class="sticky-col sticky-c3">
             <div class="student-name">
               <span>${escapeHtml(s.nama)}</span>
               ${badges.join('')}
