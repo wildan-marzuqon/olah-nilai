@@ -1064,6 +1064,7 @@
     @media (max-width: 960px) {
       .app-shell { flex-direction: column; }
       .sidebar { width: 100%; height: auto; position: static; }
+      .sidebar.collapsed { display: none; }
       .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .guide-hero { flex-wrap: wrap; }
       .guide-steps, .guide-algo-grid, .kw-grid { grid-template-columns: repeat(1, minmax(0, 1fr)); }
@@ -1348,9 +1349,9 @@
             Jika fitur <strong>Catatan Guru</strong> diaktifkan di menu <em>Atur Formula</em>, sistem membaca kata-kata berikut untuk menghitung bonus (tersimpan otomatis di browser &amp; Google Sheets):
           </p>
           <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px; font-size:12px;">
-            <span class="badge badge-top" style="padding:5px 10px;">Positif: <strong>75% – 100%</strong> dari kuota bonus catatan (default +1.0 s.d. +1.4 poin)</span>
-            <span class="badge" style="padding:5px 10px; background: var(--sky-bg); color: var(--sky-text); border: 1px solid var(--sky-border);">Netral / Kosong: <strong>20%</strong> (default +0.3 poin)</span>
-            <span class="badge badge-kkm" style="padding:5px 10px;">Negatif / Pasif: <strong>+0 poin</strong></span>
+            <span class="badge badge-top" style="padding:5px 10px; display:inline-block;">Positif: <strong>75% – 100%</strong> dari kuota bonus catatan (default +1.0 s.d. +1.4 poin)</span>
+            <span class="badge" style="padding:5px 10px; display:inline-block; background: var(--sky-bg); color: var(--sky-text); border: 1px solid var(--sky-border);">Netral / Kosong: <strong>20%</strong> (default +0.3 poin)</span>
+            <span class="badge badge-kkm" style="padding:5px 10px; display:inline-block;">Negatif / Pasif: <strong>+0 poin</strong></span>
           </div>
           <div class="kw-grid">
             <div class="kw-box" style="background: var(--mint-bg); border-color: var(--mint-border);">
@@ -1772,6 +1773,10 @@
       return state.classes.find(c => c.id === state.activeClassId) || state.classes[0];
     }
 
+    function round1(n) {
+      return Math.round((Number(n) + Number.EPSILON) * 10) / 10;
+    }
+
     function computeNilaiAsli(student, formulaObj = state.formula) {
       const f = formulaObj;
       const totalW = (Number(f.wTugas) + Number(f.wSts) + Number(f.wSas)) || 100;
@@ -1780,7 +1785,7 @@
         Number(student.sts) * Number(f.wSts) +
         Number(student.sas) * Number(f.wSas)
       ) / totalW;
-      return Math.round(val * 10) / 10;
+      return round1(val);
     }
 
     function normalizeLevel(val) {
@@ -1842,17 +1847,22 @@
         pts = 0;
       }
       return {
-        pts: Math.round(pts * 10) / 10,
+        pts: round1(pts),
         sentiment: info.sentiment,
-        maxPts: Math.round(maxCatatanPts * 10) / 10
+        maxPts: round1(maxCatatanPts)
       };
     }
 
     // Kurva Proporsional 2-Segmen + Non-Akademik + Catatan Guru (Opsional)
     function calculateStudentResult(raw, minRaw, kkm, nonAkademikPts, catatanObj, f = state.formula) {
       const capMax = Number(f.capMax);
-      const ruangGeser = Math.min(Number(f.ruangGeser), Math.max(1, capMax - kkm - 2));
       const hasBelowKkm = minRaw < kkm;
+      const maxAllowedShift = Math.max(0.5, capMax - kkm - 2);
+      // Batasi ruang geser agar siswa >= KKM tidak mendapat dorongan lebih besar dari defisit siswa terendah
+      const deficitBound = hasBelowKkm ? Math.max(0.5, (kkm - minRaw) * 0.6) : 0;
+      const ruangGeser = hasBelowKkm
+        ? Math.min(Number(f.ruangGeser), maxAllowedShift, deficitBound)
+        : 0;
 
       let kurva = raw;
       if (hasBelowKkm) {
@@ -1866,15 +1876,15 @@
         }
       }
 
-      kurva = Math.round(kurva * 10) / 10;
-      const kurvaShift = Math.round((kurva - raw) * 10) / 10;
+      kurva = round1(kurva);
+      const kurvaShift = round1(kurva - raw);
 
       // Tambahan Non-Akademik & Catatan Guru
       const totalExtra = nonAkademikPts + catatanObj.pts;
-      let finalVal = Math.round(kurva + totalExtra);
+      let finalVal = Math.round(kurva + totalExtra + Number.EPSILON);
       finalVal = Math.max(kkm, Math.min(capMax, finalVal));
 
-      const actualBoost = Math.round((finalVal - raw) * 10) / 10;
+      const actualBoost = round1(finalVal - raw);
       return { kurva, kurvaShift, finalVal, actualBoost };
     }
 
@@ -2158,9 +2168,12 @@ Balas HANYA JSON valid berbentuk array objek:
 
       if (classStudents.length === 0) {
         document.getElementById('statAvg').textContent = '-';
+        document.getElementById('statAvgSub').textContent = 'Belum ada data siswa';
         document.getElementById('statMax').textContent = '-';
+        document.getElementById('statMaxSub').textContent = '-';
         document.getElementById('statMin').textContent = '-';
-        document.getElementById('statBelow').textContent = '0';
+        document.getElementById('statMinSub').textContent = '-';
+        document.getElementById('statBelow').textContent = '0 siswa';
         return;
       }
 
