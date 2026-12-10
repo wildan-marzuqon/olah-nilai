@@ -33,12 +33,16 @@ const makeEl = (id = '') => {
 const mockDoc = {
   getElementById: (id) => makeEl(id),
   createElement: () => makeEl(),
-  querySelectorAll: () => []
+  querySelectorAll: () => [],
+  addEventListener: () => {}
 };
 
 const sandbox = {
-  window: { scrollTo: () => {} },
+  window: { scrollTo: () => {}, addEventListener: () => {} },
   document: mockDoc,
+  navigator: { sendBeacon: () => true },
+  fetch: () => Promise.resolve({ ok: true, json: async () => ({}) }),
+  Blob: global.Blob,
   localStorage: { getItem: () => null, setItem: () => {} },
   structuredClone: global.structuredClone,
   console, Math, Number, String, Boolean, Array, Object, Map, Date, JSON, setTimeout, clearTimeout

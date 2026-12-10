@@ -1092,16 +1092,11 @@
 
       <div class="sidebar-footer">
         <div class="db-status-card">
-          <div class="status-line">
-            <span class="status-dot" id="dbStatusDot"></span>
-            <span id="dbStatusTitle">DB: Lokal (Browser)</span>
+          <div class="status-line" style="margin-bottom: 2px;">
+            <span class="status-dot connected" id="dbStatusDot"></span>
+            <span id="dbStatusTitle">Cloud: Memuat GSheet...</span>
           </div>
-          <div class="status-line" style="margin-bottom: 4px;">
-            <span class="status-dot ai-ready" id="aiStatusDot"></span>
-            <span id="aiStatusTitle">AI: Mesin Pintar Lokal</span>
-          </div>
-          <button class="btn-link-subtle" id="btnOpenConnModal">Atur Koneksi GSheet &amp; AI</button>
-          <button class="btn-link-subtle" id="btnOpenGuide" style="margin-top:6px; background: var(--sky-bg); border-color: var(--sky-border); color: var(--sky-text);">Panduan Penggunaan</button>
+          <button class="btn-link-subtle" id="btnOpenGuide" style="margin-top:8px; background: var(--sky-bg); border-color: var(--sky-border); color: var(--sky-text);">Panduan Penggunaan</button>
         </div>
       </div>
     </aside>
@@ -1115,7 +1110,6 @@
             <h1 id="activeClassName">9A Putra</h1>
             <button class="btn-class-mini" id="btnQuickEditClass" title="Ubah nama atau hapus kelas" style="font-size:14px;">&#9998;</button>
             <span class="kkm-pill" id="activeKkmBadge">KKM: 75</span>
-            <span class="ai-mode-pill" id="activeAiBadge">AI: Lokal</span>
             <span class="stale-pill" id="staleBadge" style="display:none;">Ada perubahan — klik Generate Nilai</span>
           </div>
 
@@ -1582,62 +1576,10 @@
     </div>
   </div>
 
-  <!-- Modal Koneksi Google Sheet & AI -->
-  <div class="modal-backdrop" id="modalConn">
-    <div class="modal">
-      <div class="modal-header">
-        <h2>Atur Koneksi Google Sheet &amp; AI</h2>
-        <button class="btn-close" data-close="modalConn">&times;</button>
-      </div>
-
-      <div class="section-box">
-        <div class="section-box-title">1. Database Google Sheets</div>
-        <div class="form-group">
-          <label for="gsheetUrlInput">URL Web App Google Apps Script</label>
-          <input type="url" id="gsheetUrlInput" class="form-input" placeholder="https://script.google.com/macros/s/.../exec" />
-          <span class="form-hint">Paste URL Deploy Web App dari <code>Code.gs</code>. Kosongkan untuk mode lokal browser.</span>
-        </div>
-        <div style="display:flex; gap:8px;">
-          <button class="btn btn-soft" id="btnPullGsheet">Muat dari Sheet</button>
-          <button class="btn" id="btnPushGsheet">Kirim ke Sheet</button>
-        </div>
-      </div>
-
-      <div class="section-box" style="background: var(--lavender-bg); border-color: var(--lavender-border); margin-bottom:0;">
-        <div class="section-box-title">2. Koneksi AI (Google AI Studio / OpenRouter — Opsional)</div>
-        <div class="form-group">
-          <label for="aiProviderSelect">Provider AI</label>
-          <select id="aiProviderSelect" class="form-input">
-            <option value="local">Mode Pintar Lokal (Tanpa API Key — Direkomendasikan)</option>
-            <option value="aistudio">Google AI Studio (Gemini API)</option>
-            <option value="openrouter">OpenRouter API</option>
-          </select>
-        </div>
-
-        <div id="aiApiFields" style="display:none;">
-          <div class="form-group">
-            <label for="aiApiKeyInput">API Key</label>
-            <input type="password" id="aiApiKeyInput" class="form-input" placeholder="Masukkan API Key..." />
-            <span class="form-hint">Disimpan aman hanya di browser Anda (<code>localStorage</code>).</span>
-          </div>
-          <div class="form-group" style="margin-bottom:0;">
-            <label for="aiModelInput">Nama Model</label>
-            <input type="text" id="aiModelInput" class="form-input" placeholder="gemini-2.5-flash" />
-            <span class="form-hint">Contoh AI Studio: <code>gemini-2.5-flash</code> | OpenRouter: <code>google/gemini-2.5-flash</code></span>
-          </div>
-        </div>
-      </div>
-
-      <div class="modal-footer">
-        <button class="btn" data-close="modalConn">Batal</button>
-        <button class="btn btn-primary" id="btnSaveConn">Simpan Koneksi</button>
-      </div>
-    </div>
-  </div>
-
   <div class="toast" id="toast"></div>
 
   <script>
+    const GSHEET_URL = 'https://script.google.com/macros/s/AKfycbxeH00iWoZtHAp0Woze2FsHKJR-A8lN5pteE3BYnf5BoUHxV1INVWKlDIXaI0usXhRC0w/exec';
     const DEFAULT_FORMULA = {
       wTugas: 34,
       wSts: 33,
@@ -1738,6 +1680,19 @@
     let currentFilter = 'all';
     let currentSort = 'default';
     let searchQuery = '';
+    let _syncTimer = null;
+    let _hasPendingSync = false;
+    let _isSyncing = false;
+    let _cloudConnected = false;
+
+    function setSyncStatus(mode, text) {
+      const dot = document.getElementById('dbStatusDot');
+      const title = document.getElementById('dbStatusTitle');
+      if (!dot || !title) return;
+      title.textContent = text;
+      if (mode === 'connected') dot.classList.add('connected');
+      else dot.classList.remove('connected');
+    }
 
     function loadState() {
       try {
@@ -1747,7 +1702,6 @@
         return {
           ...structuredClone(INITIAL_STATE),
           ...parsed,
-          aiConfig: { ...INITIAL_STATE.aiConfig, ...(parsed.aiConfig || {}) },
           formula: { ...DEFAULT_FORMULA, ...(parsed.formula || {}) },
           keywords: parsed.keywords || { positive: [...DEFAULT_POS_WORDS], negative: [...DEFAULT_NEG_WORDS] }
         };
@@ -1758,7 +1712,12 @@
 
     function saveState(syncRemote = true) {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      if (syncRemote && state.gsheetUrl) syncToGsheet(false);
+      if (syncRemote) {
+        _hasPendingSync = true;
+        setSyncStatus('syncing', 'Cloud: Menyimpan...');
+        clearTimeout(_syncTimer);
+        _syncTimer = setTimeout(() => syncToGsheet(false), 450);
+      }
     }
 
     function showToast(msg) {
@@ -2028,30 +1987,11 @@ Balas HANYA JSON valid berbentuk array objek:
         return;
       }
 
-      const btn = document.getElementById('btnGenerateAI');
-      const originalText = btn.textContent;
-      btn.disabled = true;
-      btn.textContent = 'Memproses...';
-
-      try {
-        const useRemote = state.aiConfig.provider !== 'local' && state.aiConfig.apiKey.trim() !== '';
-        if (useRemote) {
-          await callRemoteAI(classStudents, kkm);
-          showToast(`Berhasil generate nilai via ${state.aiConfig.provider === 'aistudio' ? 'Google AI Studio' : 'OpenRouter'}!`);
-        } else {
-          runLocalScoring(classStudents, kkm);
-          showToast(`Berhasil generate nilai proporsional untuk ${cls.name}!`);
-        }
-      } catch {
-        runLocalScoring(classStudents, kkm);
-        showToast('API AI gagal/limit, otomatis memakai Mesin Pintar Lokal.');
-      } finally {
-        cls.stale = false;
-        btn.disabled = false;
-        btn.textContent = originalText;
-        saveState();
-        renderAll();
-      }
+      runLocalScoring(classStudents, kkm);
+      cls.stale = false;
+      saveState();
+      renderAll();
+      showToast(`Berhasil generate nilai proporsional untuk ${cls.name}!`);
     }
 
     function getTop5Ids(classStudents) {
@@ -2136,27 +2076,8 @@ Balas HANYA JSON valid berbentuk array objek:
         container.appendChild(item);
       });
 
-      const dot = document.getElementById('dbStatusDot');
-      const title = document.getElementById('dbStatusTitle');
-      if (state.gsheetUrl) {
-        dot.classList.add('connected');
-        title.textContent = 'DB: Google Sheets';
-      } else {
-        dot.classList.remove('connected');
-        title.textContent = 'DB: Lokal (Browser)';
-      }
-
-      const aiTitle = document.getElementById('aiStatusTitle');
-      const aiBadge = document.getElementById('activeAiBadge');
-      if (state.aiConfig.provider === 'aistudio' && state.aiConfig.apiKey) {
-        aiTitle.textContent = 'AI: Google AI Studio';
-        aiBadge.textContent = 'AI: Google AI Studio';
-      } else if (state.aiConfig.provider === 'openrouter' && state.aiConfig.apiKey) {
-        aiTitle.textContent = 'AI: OpenRouter';
-        aiBadge.textContent = 'AI: OpenRouter';
-      } else {
-        aiTitle.textContent = 'AI: Mesin Pintar Lokal';
-        aiBadge.textContent = 'AI: Lokal';
+      if (_cloudConnected && !_hasPendingSync) {
+        setSyncStatus('connected', 'Cloud: Tersinkron (GSheet)');
       }
     }
 
@@ -2768,90 +2689,120 @@ Balas HANYA JSON valid berbentuk array objek:
       showToast(`Rekap nilai ${cls.name} berhasil diexport ke Excel (.xlsx)!`);
     });
 
-    // Koneksi GSheet & AI
-    function toggleAiFields() {
-      const prov = document.getElementById('aiProviderSelect').value;
-      document.getElementById('aiApiFields').style.display = prov === 'local' ? 'none' : 'block';
-      const modelInput = document.getElementById('aiModelInput');
-      if (prov === 'aistudio' && (!modelInput.value || modelInput.value.includes('/'))) modelInput.value = 'gemini-2.5-flash';
-      else if (prov === 'openrouter' && (!modelInput.value || !modelInput.value.includes('/'))) modelInput.value = 'google/gemini-2.5-flash';
+    // Auto-Sync Google Sheets (Hardcoded Endpoint)
+    function buildSyncPayload() {
+      return JSON.stringify({
+        action: 'syncAll',
+        classes: state.classes,
+        students: state.students,
+        formula: state.formula,
+        keywords: state.keywords
+      });
     }
 
-    document.getElementById('aiProviderSelect').addEventListener('change', toggleAiFields);
-
-    document.getElementById('btnOpenConnModal').addEventListener('click', () => {
-      document.getElementById('gsheetUrlInput').value = state.gsheetUrl || '';
-      document.getElementById('aiProviderSelect').value = state.aiConfig.provider || 'local';
-      document.getElementById('aiApiKeyInput').value = state.aiConfig.apiKey || '';
-      document.getElementById('aiModelInput').value = state.aiConfig.model || 'gemini-2.5-flash';
-      toggleAiFields();
-      openModal('modalConn');
-    });
-
-    document.getElementById('btnSaveConn').addEventListener('click', () => {
-      state.gsheetUrl = document.getElementById('gsheetUrlInput').value.trim();
-      state.aiConfig = {
-        provider: document.getElementById('aiProviderSelect').value,
-        apiKey: document.getElementById('aiApiKeyInput').value.trim(),
-        model: document.getElementById('aiModelInput').value.trim()
+    function normalizeIncomingStudent(s, idx) {
+      const kerajinanVal = typeof s.kerajinan === 'number' && !Number.isNaN(s.kerajinan)
+        ? (s.kerajinan >= 85 ? 'Tinggi' : s.kerajinan < 70 ? 'Rendah' : 'Sedang')
+        : normalizeLevel(s.kerajinan || 'Sedang');
+      return {
+        id: String(s.id || ('s-' + idx)),
+        classId: String(s.classId || ''),
+        nis: String(s.nis || ''),
+        nama: String(s.nama || ''),
+        tugas: Number(s.tugas) || 0,
+        sts: Number(s.sts ?? s.uts) || 0,
+        sas: Number(s.sas ?? s.pas) || 0,
+        kehadiran: normalizeLevel(s.kehadiran || 'Sedang'),
+        keaktifan: normalizeLevel(s.keaktifan || 'Sedang'),
+        kerajinan: kerajinanVal,
+        catatanGuru: String(s.catatanGuru || ''),
+        skorAI: s.skorAI === '' || s.skorAI === null || s.skorAI === undefined ? null : Number(s.skorAI),
+        catatanAI: String(s.catatanAI || ''),
+        nilaiAkhir: s.nilaiAkhir === '' || s.nilaiAkhir === null || s.nilaiAkhir === undefined ? null : Number(s.nilaiAkhir),
+        breakdown: String(s.breakdown || '')
       };
-      saveState(false);
-      closeModal('modalConn');
-      renderAll();
-      showToast('Pengaturan koneksi GSheet & AI disimpan.');
-    });
+    }
 
-    async function syncToGsheet(notify = true) {
-      if (!state.gsheetUrl) return showToast('Isi URL Google Sheet terlebih dahulu.');
+    async function syncToGsheet(notify = false) {
+      if (!GSHEET_URL) return;
+      _isSyncing = true;
+      setSyncStatus('syncing', 'Cloud: Menyimpan...');
       try {
-        await fetch(state.gsheetUrl, {
+        await fetch(GSHEET_URL, {
           method: 'POST',
           mode: 'no-cors',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            action: 'syncAll',
-            classes: state.classes,
-            students: state.students,
-            formula: state.formula,
-            keywords: state.keywords
-          })
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: buildSyncPayload()
         });
-        if (notify) showToast('Data berhasil dikirim ke Google Sheets.');
+        _hasPendingSync = false;
+        _cloudConnected = true;
+        setSyncStatus('connected', 'Cloud: Tersinkron (GSheet)');
+        if (notify) showToast('Data tersinkron ke Google Sheets.');
       } catch {
-        if (notify) showToast('Gagal mengirim ke Google Sheets.');
+        setSyncStatus('offline', 'Cloud: Offline (Lokal)');
+        if (notify) showToast('Gagal menyinkronkan ke Google Sheets.');
+      } finally {
+        _isSyncing = false;
       }
     }
 
-    async function pullFromGsheet() {
-      const urlInput = document.getElementById('gsheetUrlInput').value.trim();
-      if (!urlInput) return showToast('Isi URL Google Sheet terlebih dahulu.');
-      state.gsheetUrl = urlInput;
+    async function pullFromGsheet(isInitial = false) {
+      if (!GSHEET_URL || _isSyncing || _hasPendingSync) return;
+      if (isInitial) setSyncStatus('syncing', 'Cloud: Memuat GSheet...');
       try {
-        const res = await fetch(state.gsheetUrl);
+        const sep = GSHEET_URL.includes('?') ? '&' : '?';
+        const res = await fetch(`${GSHEET_URL}${sep}t=${Date.now()}`);
         const data = await res.json();
-        if (data.classes && data.classes.length) state.classes = data.classes;
-        if (data.students) state.students = data.students;
-        if (data.formula) state.formula = { ...DEFAULT_FORMULA, ...data.formula };
-        if (data.keywords) state.keywords = data.keywords;
-        if (state.classes.length && !state.classes.find(c => c.id === state.activeClassId)) {
-          state.activeClassId = state.classes[0].id;
+
+        if (Array.isArray(data.classes) && data.classes.length > 0) {
+          state.classes = data.classes.map(c => ({
+            id: String(c.id),
+            name: String(c.name),
+            kkm: Number(c.kkm) || 75,
+            stale: Boolean(c.stale)
+          }));
+          state.students = Array.isArray(data.students)
+            ? data.students.map((s, idx) => normalizeIncomingStudent(s, idx))
+            : [];
+          if (data.formula && Object.keys(data.formula).length > 0) {
+            state.formula = { ...DEFAULT_FORMULA, ...data.formula };
+          }
+          if (data.keywords && (data.keywords.positive?.length || data.keywords.negative?.length)) {
+            state.keywords = data.keywords;
+          }
+          if (state.classes.length && !state.classes.find(c => c.id === state.activeClassId)) {
+            state.activeClassId = state.classes[0].id;
+          }
+          _cloudConnected = true;
+          saveState(false);
+          renderAll();
+          renderKeywords();
+          setSyncStatus('connected', 'Cloud: Tersinkron (GSheet)');
+        } else if (Array.isArray(data.classes) && data.classes.length === 0) {
+          // Spreadsheet masih kosong — kirim data awal otomatis
+          await syncToGsheet(false);
         }
-        saveState(false);
-        renderAll();
-        closeModal('modalConn');
-        showToast('Data berhasil dimuat dari Google Sheets.');
       } catch {
-        showToast('Gagal memuat dari Google Sheets. Pastikan Web App dapat diakses.');
+        setSyncStatus('offline', 'Cloud: Offline (Lokal)');
       }
     }
 
-    document.getElementById('btnPushGsheet').addEventListener('click', () => {
-      state.gsheetUrl = document.getElementById('gsheetUrlInput').value.trim();
-      syncToGsheet(true);
+    // Flush perubahan yang belum sempat terkirim saat tab ditutup/refresh
+    window.addEventListener('beforeunload', () => {
+      if (_hasPendingSync && typeof navigator !== 'undefined' && navigator.sendBeacon) {
+        navigator.sendBeacon(GSHEET_URL, new Blob([buildSyncPayload()], { type: 'text/plain;charset=utf-8' }));
+      }
     });
-    document.getElementById('btnPullGsheet').addEventListener('click', pullFromGsheet);
+
+    // Auto-pull saat tab kembali aktif (untuk sinkron antar perangkat/tab)
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && !_hasPendingSync && !_isSyncing) {
+        pullFromGsheet(false);
+      }
+    });
 
     renderAll();
+    pullFromGsheet(true);
   </script>
 </body>
 </html>
